@@ -1,0 +1,3057 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔥 Kanchanaburi Fire Dashboard</title>
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',Tahoma,sans-serif;background:#0f172a;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+    /* HEADER */
+    header{background:#1e293b;padding:8px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #334155;flex-shrink:0;min-height:46px}
+    header h1{font-size:13px;font-weight:700}
+    .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:blink 2s infinite;flex-shrink:0}
+    .dot.sim{background:#f59e0b}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+    .hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+    .badge{font-size:11px;background:#0f172a;padding:3px 10px;border-radius:20px;color:#94a3b8;white-space:nowrap}
+    .badge.sim{background:#1c1200;color:#f59e0b;border:1px solid #78350f}
+    .btn{border:none;font-size:11px;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:600}
+    .btn-blue{background:#1d4ed8;color:#fff}.btn-blue:hover{background:#2563eb}
+    .btn-green{background:#166534;color:#86efac}.btn-green:hover{background:#15803d}
+    .btn-red{background:#7f1d1d;color:#fca5a5}.btn-red:hover{background:#991b1b}
+    .btn-gray{background:#334155;color:#94a3b8}.btn-gray:hover{background:#475569}
+    .btn-sm{font-size:10px;padding:3px 8px}
+
+    /* LAYOUT */
+    .main{display:flex;flex:1;overflow:hidden;position:relative}
+    #map{flex:1;min-width:0}
+
+    /* MAP TOOLBAR */
+    .map-toolbar{
+      position:absolute;top:10px;left:10px;z-index:10;
+      display:flex;flex-direction:column;gap:6px
+    }
+    .tool-btn{
+      width:38px;height:38px;border:none;border-radius:8px;cursor:pointer;
+      font-size:17px;display:flex;align-items:center;justify-content:center;
+      background:#1e293b;border:1px solid #334155;color:#e2e8f0;
+      transition:all .15s;position:relative
+    }
+    .tool-btn:hover{background:#334155}
+    .tool-btn.active{background:#1d4ed8;border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,.4)}
+    .tool-btn .tip{
+      position:absolute;left:44px;top:50%;transform:translateY(-50%);
+      background:#1e293b;border:1px solid #334155;border-radius:6px;
+      padding:4px 8px;font-size:10px;white-space:nowrap;color:#e2e8f0;
+      pointer-events:none;opacity:0;transition:opacity .15s
+    }
+    .tool-btn:hover .tip{opacity:1}
+    .tool-separator{height:1px;background:#334155;margin:2px 0}
+
+    /* SIDE PANEL */
+    .panel{width:285px;flex-shrink:0;background:#1e293b;border-left:1px solid #334155;overflow-y:auto;display:flex;flex-direction:column;transition:width .25s ease,opacity .25s ease}
+    .panel.expanded{width:420px}
+    .panel.hidden{width:0!important;overflow:hidden;opacity:0;border:none}
+    .panel-expand-btn{position:absolute;top:50%;left:-14px;transform:translateY(-50%);width:14px;height:40px;background:#334155;border:none;border-radius:4px 0 0 4px;cursor:pointer;color:#94a3b8;font-size:10px;display:flex;align-items:center;justify-content:center;z-index:10;transition:background .15s}
+    .panel-expand-btn:hover{background:#475569;color:#e2e8f0}
+    #panelShowBtn{position:fixed;top:50%;right:0;transform:translateY(-50%);width:22px;height:54px;background:#1e3a5f;border:none;border-radius:6px 0 0 6px;color:#93c5fd;font-size:13px;cursor:pointer;z-index:999;display:none;align-items:center;justify-content:center;box-shadow:-2px 0 8px rgba(0,0,0,.4);transition:background .15s}
+    #panelShowBtn:hover{background:#1e40af}
+    .ps{padding:11px 13px;border-bottom:1px solid #334155}
+    .st{font-size:10px;font-weight:700;color:#64748b;letter-spacing:.8px;text-transform:uppercase;margin-bottom:9px}
+
+    /* TABS */
+    .tabs{display:flex;border-bottom:1px solid #334155;flex-shrink:0}
+    .tab{flex:1;padding:9px 4px;font-size:11px;font-weight:600;text-align:center;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;transition:all .15s}
+    .tab.active{color:#f59e0b;border-bottom-color:#f59e0b}
+    .tab-content{display:none;flex:1;overflow-y:auto;flex-direction:column}
+    .tab-content.active{display:flex}
+
+    /* COMPASS */
+    .wind-row{display:flex;align-items:center;gap:12px}
+    .compass-wrap{position:relative;width:66px;height:66px;flex-shrink:0}
+    .compass-ring{width:66px;height:66px;border-radius:50%;border:2px solid #334155;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center}
+    .cl{position:absolute;font-size:9px;font-weight:700}
+    .cn{top:2px;left:50%;transform:translateX(-50%);color:#ef4444}
+    .cs{bottom:2px;left:50%;transform:translateX(-50%);color:#64748b}
+    .cw{left:2px;top:50%;transform:translateY(-50%);color:#64748b}
+    .ce{right:2px;top:50%;transform:translateY(-50%);color:#64748b}
+    /* Arrow needle — triangle pointing FROM wind origin */
+    .needle{position:absolute;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:30px solid #f97316;transform-origin:50% 100%;bottom:50%;left:calc(50% - 6px);transition:transform .6s ease;filter:drop-shadow(0 0 6px rgba(249,115,22,.75))}
+    .needle::after{content:'';position:absolute;left:-3px;top:28px;width:6px;height:6px;background:#f97316;border-radius:50%;}
+    .ctr{width:5px;height:5px;border-radius:50%;background:#f97316;position:absolute}
+    .wstats .row{display:flex;justify-content:space-between;margin-bottom:5px}
+    .wstats .lbl{font-size:10px;color:#64748b}
+    .wstats .val{font-size:12px;font-weight:700;color:#e2e8f0}
+
+    /* WEATHER GRID */
+    .wx-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .wx-card{background:#0f172a;border-radius:7px;padding:8px 10px}
+    .wx-card .lbl{font-size:10px;color:#475569;margin-bottom:2px}
+    .wx-card .val{font-size:16px;font-weight:800;line-height:1}
+    .wx-card .unit{font-size:9px;color:#64748b;margin-top:1px}
+    .wx-time{font-size:10px;color:#475569;margin-top:7px}
+
+    /* FIRE SPREAD */
+    .fire-card{background:#1c0a00;border:1px solid #7c2d12;border-radius:7px;padding:10px 12px}
+    .fire-main{font-size:20px;font-weight:800;color:#fb923c}
+    .fire-sub{font-size:11px;color:#fbbf24;margin-top:1px;margin-bottom:6px}
+    .risk-pill{display:inline-flex;align-items:center;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:600}
+    .risk-high{background:#7f1d1d;color:#fca5a5}
+    .risk-medium{background:#78350f;color:#fcd34d}
+    .risk-low{background:#14532d;color:#86efac}
+
+    /* HOTSPOT LIST */
+    .hs-list{max-height:170px;overflow-y:auto}
+    .hs-item{display:flex;align-items:flex-start;gap:7px;padding:6px 5px;border-radius:6px;cursor:pointer;margin-bottom:2px;transition:background .12s}
+    .hs-item:hover{background:#0f2a4a}
+    .hs-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:3px}
+    .hs-name{font-size:11px;color:#cbd5e1;line-height:1.4}
+    .hs-meta{font-size:10px;color:#475569}
+
+    /* LEGEND */
+    .legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px}
+    .leg{display:flex;align-items:center;gap:3px;font-size:10px;color:#64748b}
+    .leg-dot{width:8px;height:8px;border-radius:50%}
+
+    /* LAYERS */
+    .toggle-list{display:flex;flex-direction:column;gap:6px}
+    .toggle-row{display:flex;align-items:center;gap:7px}
+    .toggle-row input{accent-color:#f97316;cursor:pointer;width:13px;height:13px}
+    .toggle-row label{font-size:11px;color:#94a3b8;cursor:pointer;user-select:none}
+
+    /* ===== PLANNING TAB ===== */
+    .plan-section{padding:11px 13px;border-bottom:1px solid #334155}
+    .plan-title{font-size:10px;font-weight:700;color:#64748b;letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px}
+
+    /* Scenario form */
+    .form-row{margin-bottom:9px}
+    .form-row label{font-size:11px;color:#94a3b8;display:block;margin-bottom:4px}
+    .form-input{width:100%;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#e2e8f0;font-size:12px;padding:6px 9px;outline:none}
+    .form-input:focus{border-color:#3b82f6}
+    textarea.form-input{resize:vertical;min-height:60px;font-family:inherit}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:9px}
+
+    /* Slider row */
+    .slider-row{margin-bottom:9px}
+    .slider-header{display:flex;justify-content:space-between;margin-bottom:4px}
+    .slider-header .lbl{font-size:11px;color:#94a3b8}
+    .slider-header .val{font-size:12px;font-weight:700;color:#f59e0b}
+    input[type=range]{width:100%;accent-color:#f59e0b;cursor:pointer}
+
+    /* Scenario presets */
+    .preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:9px}
+    .preset-btn{
+      padding:6px 8px;border:1px solid #334155;background:#0f172a;
+      color:#94a3b8;font-size:11px;border-radius:6px;cursor:pointer;
+      text-align:center;transition:all .15s;line-height:1.4
+    }
+    .preset-btn:hover{border-color:#f59e0b;color:#f59e0b;background:#1c1200}
+    .preset-btn.active{background:#1c1200;border-color:#f59e0b;color:#fbbf24}
+
+    /* Tool mode indicator */
+    .mode-indicator{
+      background:#1c1200;border:1px solid #78350f;border-radius:7px;
+      padding:7px 10px;margin-bottom:9px;font-size:11px;color:#fbbf24;
+      display:none
+    }
+    .mode-indicator.show{display:block}
+
+    /* Placed items list */
+    .placed-list{max-height:120px;overflow-y:auto;margin-bottom:9px}
+    .placed-item{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:5px 7px;background:#0f172a;border-radius:6px;margin-bottom:3px
+    }
+    .placed-item .pi-label{font-size:11px;color:#cbd5e1}
+    .placed-item .pi-meta{font-size:10px;color:#475569}
+    .placed-item .del{background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;padding:0 3px}
+    .placed-item .del:hover{color:#ef4444}
+
+    /* Export section */
+    .export-section{padding:11px 13px}
+    .export-btns{display:flex;flex-direction:column;gap:6px}
+    .export-btn{
+      padding:8px 12px;border:1px solid #334155;background:#0f172a;
+      color:#94a3b8;font-size:12px;border-radius:7px;cursor:pointer;
+      text-align:left;transition:all .15s
+    }
+    .export-btn:hover{border-color:#3b82f6;color:#60a5fa}
+
+    /* Popup */
+    .maplibregl-popup-content{background:#1e293b!important;color:#e2e8f0!important;border:1px solid #334155!important;border-radius:8px!important;font-size:12px;line-height:1.7;padding:10px 12px!important;box-shadow:0 4px 20px rgba(0,0,0,.5)!important}
+    .maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:#334155!important}
+    .maplibregl-popup-close-button{color:#94a3b8!important;font-size:16px!important;right:4px!important;top:4px!important}
+
+    /* PM2.5 */
+    .pm25-list{max-height:140px;overflow-y:auto}
+    .pm25-item{display:flex;align-items:center;gap:7px;padding:5px 4px;border-radius:5px;cursor:pointer;margin-bottom:2px;transition:background .12s}
+    .pm25-item:hover{background:#0f2a4a}
+    .pm25-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.2)}
+    .pm25-name{font-size:11px;color:#cbd5e1;flex:1;line-height:1.3}
+    .pm25-val{font-size:12px;font-weight:700;white-space:nowrap}
+
+    /* ADMIN MODAL */
+    .admin-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:none;align-items:center;justify-content:center}
+    .admin-overlay.open{display:flex}
+    .admin-box{background:#1e293b;border:1px solid #475569;border-radius:14px;padding:24px 28px;width:300px;text-align:center}
+    .admin-box h2{font-size:15px;font-weight:700;margin-bottom:4px;color:#f1f5f9}
+    .admin-box p{font-size:11px;color:#64748b;margin-bottom:16px}
+    .admin-pin-wrap{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
+    .pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid #475569;background:transparent;transition:background .15s}
+    .pin-dot.filled{background:#f59e0b;border-color:#f59e0b}
+    .pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:200px;margin:0 auto 14px}
+    .pin-key{height:44px;border:1px solid #334155;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:16px;font-weight:600;cursor:pointer;transition:background .1s}
+    .pin-key:hover{background:#1e3a5f}
+    .pin-key:active{background:#1d4ed8}
+    .pin-error{color:#f87171;font-size:11px;min-height:16px;margin-bottom:6px}
+    /* ADMIN-ONLY elements hidden in live mode */
+    .admin-only{display:none!important}
+    body.admin-mode .admin-only{display:flex!important}
+    .tool-btn.admin-only{display:none!important}
+    body.admin-mode .tool-btn.admin-only{display:flex!important}
+
+    /* ALERTS */
+    .alert-item{background:#1c0a00;border-left:3px solid #dc2626;border-radius:5px;padding:7px 9px;margin-bottom:4px}
+    .alert-type{font-weight:700;color:#fb923c;font-size:11px;margin-bottom:2px}
+    .alert-detail{color:#94a3b8;font-size:10px}
+    .alert-ok{font-size:11px;color:#4ade80;padding:4px 0}
+
+    /* POINT DETAIL FORM */
+    .pd-form{background:#0a0f1a;border:1px solid #1d4ed8;border-radius:6px;padding:9px 10px;margin-top:4px;display:none}
+    .pd-form.show{display:block}
+    .pd-row{margin-bottom:6px}
+    .pd-label{font-size:10px;color:#64748b;display:block;margin-bottom:2px}
+    .pd-input{width:100%;background:#1e293b;border:1px solid #334155;border-radius:4px;color:#e2e8f0;font-size:11px;padding:4px 7px;outline:none}
+    .pd-input:focus{border-color:#f59e0b}
+    .pd-hint{font-size:10px;color:#475569;margin-top:2px}
+
+    /* ROUTE */
+    .route-card{background:#0f172a;border:1px solid #1d4ed8;border-radius:7px;padding:8px 10px;margin-bottom:8px}
+    .route-table{width:100%;border-collapse:collapse;font-size:11px;margin-top:4px}
+    .route-table th{font-size:9px;color:#475569;font-weight:600;text-align:left;padding:2px 4px;border-bottom:1px solid #1e293b;white-space:nowrap}
+    .route-table th:not(:first-child){text-align:right}
+    .route-table td{padding:4px 4px;border-bottom:1px solid #0f172a;vertical-align:middle}
+    .route-table td:not(:first-child){text-align:right}
+    .route-table tr:last-child td{border-bottom:none}
+    .route-name{color:#cbd5e1;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
+    .route-km{color:#60a5fa;font-weight:700;font-size:12px}
+    .route-min{color:#a78bfa;font-weight:600;font-size:11px}
+
+    /* Mobile */
+    @media(max-width:640px){
+      .main{flex-direction:column}
+      #map{height:50vh;flex:none}
+      .panel{width:100%;border-left:none;border-top:1px solid #334155}
+      .map-toolbar{flex-direction:row;top:auto;bottom:10px;left:50%;transform:translateX(-50%)}
+      .tool-btn .tip{display:none}
+    }
+  </style>
+</head>
+<body>
+
+<!-- PANEL SHOW BUTTON (floating, visible only when panel is hidden) -->
+<button id="panelShowBtn" onclick="togglePanelHide()" title="แสดง panel">◀</button>
+
+<!-- HEADER -->
+<header>
+  <div class="dot sim" id="statusDot"></div>
+  <h1>🔥 ไฟป่ากาญจนบุรี — Decision & Planning Dashboard</h1>
+  <div class="hdr-right">
+    <span class="badge sim" id="modeBadge">🧪 SIM MODE</span>
+    <button class="btn btn-gray btn-sm" onclick="toggleSimMode()" id="modeToggleBtn">ใช้ข้อมูลจริง</button>
+    <button class="btn btn-gray btn-sm" id="adminBtn" onclick="showAdminLogin()" style="display:none">🔐 Admin</button>
+    <span id="adminBadge" class="badge" style="display:none;background:#1a1500;color:#f59e0b;border:1px solid #78350f">👑 Admin</span>
+    <button class="btn btn-red btn-sm" id="adminLogoutBtn" onclick="adminLogout()" style="display:none">ออกจากระบบ</button>
+    <span id="countdown" class="badge" style="min-width:90px;text-align:center;color:#4ade80">—</span>
+    <button class="btn btn-blue btn-sm" onclick="fetchAll()">↻ รีเฟรช</button>
+  </div>
+</header>
+
+<!-- ADMIN PIN MODAL -->
+<div class="admin-overlay" id="adminOverlay" onclick="closeAdminLogin(event)">
+  <div class="admin-box">
+    <h2>🔐 Admin Login</h2>
+    <p>ใส่ PIN เพื่อเข้าโหมด Admin</p>
+    <div class="admin-pin-wrap" id="pinDots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="pin-error" id="pinError"></div>
+    <div class="pin-grid">
+      <button class="pin-key" onclick="pinPress('1')">1</button>
+      <button class="pin-key" onclick="pinPress('2')">2</button>
+      <button class="pin-key" onclick="pinPress('3')">3</button>
+      <button class="pin-key" onclick="pinPress('4')">4</button>
+      <button class="pin-key" onclick="pinPress('5')">5</button>
+      <button class="pin-key" onclick="pinPress('6')">6</button>
+      <button class="pin-key" onclick="pinPress('7')">7</button>
+      <button class="pin-key" onclick="pinPress('8')">8</button>
+      <button class="pin-key" onclick="pinPress('9')">9</button>
+      <button class="pin-key" onclick="pinClear()" style="font-size:12px;color:#94a3b8">ลบ</button>
+      <button class="pin-key" onclick="pinPress('0')">0</button>
+      <button class="pin-key" onclick="pinClear()" style="font-size:14px;color:#94a3b8">⌫</button>
+    </div>
+    <button class="btn btn-gray btn-sm" onclick="closeAdminLogin()">ยกเลิก</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- MAP -->
+  <div id="map">
+    <!-- WIND DIRECTION OVERLAY (on map) -->
+  <!-- MAP TOOLBAR -->
+    <div class="map-toolbar">
+      <button class="tool-btn" id="toolPan" onclick="setTool('pan')" title="เลื่อนแผนที่">🖐
+        <span class="tip">เลื่อนแผนที่</span>
+      </button>
+      <div class="tool-separator admin-only"></div>
+      <button class="tool-btn admin-only" id="toolHotspot" onclick="setTool('hotspot')" title="วางจุดความร้อน">🔥
+        <span class="tip">คลิกวางจุดความร้อน</span>
+      </button>
+      <button class="tool-btn admin-only" id="toolCommand" onclick="setTool('command')" title="วางจุดบัญชาการ">🏕
+        <span class="tip">วางจุดบัญชาการ</span>
+      </button>
+      <button class="tool-btn admin-only" id="toolTeam" onclick="setTool('team')" title="วางทีมดับไฟ">👥
+        <span class="tip">วางทีมดับไฟ</span>
+      </button>
+      <button class="tool-btn admin-only" id="toolWater" onclick="setTool('water')" title="วางแหล่งน้ำ">💧
+        <span class="tip">วางแหล่งน้ำ</span>
+      </button>
+      <button class="tool-btn admin-only" id="toolWatch" onclick="setTool('watch')" title="วางจุดเฝ้าระวัง">👁
+        <span class="tip">จุดเฝ้าระวัง</span>
+      </button>
+      <div class="tool-separator admin-only"></div>
+      <button class="tool-btn admin-only" onclick="clearPlaced()" title="ล้างทั้งหมด">🗑
+        <span class="tip">ล้างทั้งหมด</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="panel" id="mainPanel" style="position:relative">
+    <button class="panel-expand-btn" id="panelExpandBtn" onclick="togglePanelExpand()" title="ขยาย/ย่อแผงข้อมูล">◀</button>
+    <div style="display:flex;align-items:center;justify-content:flex-end;padding:4px 8px 0;gap:4px">
+      <button onclick="togglePanelHide()" title="ซ่อน panel" style="background:none;border:none;color:#475569;cursor:pointer;font-size:14px;padding:2px 4px;border-radius:4px;line-height:1" onmouseover="this.style.color='#94a3b8'" onmouseout="this.style.color='#475569'">✕</button>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('monitor')">📊 ติดตาม</div>
+      <div class="tab" onclick="switchTab('plan')">📋 วางแผน</div>
+      <div class="tab" onclick="switchTab('layers')">🗺 ชั้นข้อมูล</div>
+    </div>
+
+    <!-- ===== TAB: MONITOR ===== -->
+    <div class="tab-content active" id="tab-monitor">
+
+      <!-- WIND -->
+      <div class="ps">
+        <div class="st">💨 ทิศทางลม</div>
+        <div class="wind-row">
+          <div class="compass-wrap">
+            <div class="compass-ring">
+              <span class="cl cn">N</span><span class="cl cs">S</span>
+              <span class="cl cw">W</span><span class="cl ce">E</span>
+              <div class="needle" id="needle"></div>
+              <div class="ctr"></div>
+            </div>
+          </div>
+          <div class="wstats">
+            <div class="row"><span class="lbl">ความเร็ว</span><span class="val" id="windSpeed">—</span></div>
+            <div class="row"><span class="lbl">กระโชก</span><span class="val" id="windGust">—</span></div>
+            <div class="row"><span class="lbl">จาก</span><span class="val" id="windDir">—</span></div>
+            <div class="row" style="margin-top:4px;padding-top:4px;border-top:1px solid #1e293b">
+              <span class="lbl">🔥 ไฟลาม</span>
+              <span class="val" style="font-size:18px;line-height:1;color:#f97316" id="windArrow">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WEATHER -->
+      <div class="ps">
+        <div class="st">🌤 สภาพอากาศ</div>
+        <div class="wx-grid">
+          <div class="wx-card"><div class="lbl">ฝน</div><div class="val" id="rain">—</div><div class="unit">mm/h</div></div>
+          <div class="wx-card"><div class="lbl">ความกดอากาศ</div><div class="val" id="pressure">—</div><div class="unit">hPa</div></div>
+          <div class="wx-card"><div class="lbl">อุณหภูมิ</div><div class="val" id="temp">—</div><div class="unit">°C</div></div>
+          <div class="wx-card"><div class="lbl">ความชื้น</div><div class="val" id="humidity">—</div><div class="unit">%</div></div>
+        </div>
+        <div class="wx-time" id="wxTime">—</div>
+      </div>
+
+      <!-- FIRE SPREAD -->
+      <div class="ps">
+        <div class="st">🔥 คาดการณ์ทิศทางไฟ</div>
+        <div class="fire-card">
+          <div class="fire-main" id="fireDir">—</div>
+          <div class="fire-sub" id="fireSub">กำลังคำนวณ...</div>
+          <div id="riskPill"></div>
+        </div>
+        <div style="font-size:10px;color:#475569;margin-top:6px">* ไฟลุกลามตามทิศลม — Simplified Rothermel</div>
+      </div>
+
+      <!-- HOTSPOTS -->
+      <div class="ps">
+        <div class="st">📍 จุดความร้อน (<span id="hsCount">—</span> จุด)</div>
+        <div class="legend" style="align-items:flex-end">
+          <div class="leg"><div class="leg-dot" style="background:#fbbf24;width:8px;height:8px"></div>&lt;10 MW</div>
+          <div class="leg"><div class="leg-dot" style="background:#f97316;width:12px;height:12px"></div>30 MW</div>
+          <div class="leg"><div class="leg-dot" style="background:#ef4444;width:18px;height:18px"></div>80 MW</div>
+          <div class="leg"><div class="leg-dot" style="background:#dc2626;width:24px;height:24px"></div>150+ MW</div>
+        </div>
+        <!-- Historical Query -->
+        <div id="hsHistPanel" style="margin:6px 0 4px;background:#0f172a;border-radius:6px;padding:7px 8px">
+          <div style="font-size:10px;color:#64748b;font-weight:700;letter-spacing:.6px;margin-bottom:5px">📅 ย้อนหลัง (TAMFIRE)</div>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+            <div style="flex:1;min-width:80px">
+              <div style="font-size:9px;color:#475569;margin-bottom:2px">วันเริ่ม</div>
+              <input type="date" id="hsDateFrom" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 5px;font-size:10px">
+            </div>
+            <div style="flex:1;min-width:80px">
+              <div style="font-size:9px;color:#475569;margin-bottom:2px">วันสิ้นสุด</div>
+              <input type="date" id="hsDateTo" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 5px;font-size:10px">
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">
+            <button onclick="hsHistQuick(1)" style="flex:1;background:#1e3a5f;color:#93c5fd;border:none;border-radius:4px;padding:3px;font-size:9px;cursor:pointer">เมื่อวาน</button>
+            <button onclick="hsHistQuick(3)" style="flex:1;background:#1e3a5f;color:#93c5fd;border:none;border-radius:4px;padding:3px;font-size:9px;cursor:pointer">3 วัน</button>
+            <button onclick="hsHistQuick(7)" style="flex:1;background:#1e3a5f;color:#93c5fd;border:none;border-radius:4px;padding:3px;font-size:9px;cursor:pointer">7 วัน</button>
+            <button onclick="hsHistQuick(30)" style="flex:1;background:#1e3a5f;color:#93c5fd;border:none;border-radius:4px;padding:3px;font-size:9px;cursor:pointer">30 วัน</button>
+            <button onclick="fetchHotspotsHistorical()" style="flex:2;background:#1d4ed8;color:#fff;border:none;border-radius:4px;padding:3px 6px;font-size:9px;cursor:pointer;font-weight:700">🔍 ค้นหา</button>
+          </div>
+          <div id="hsHistStatus" style="font-size:9px;color:#475569;margin-top:4px"></div>
+        </div>
+
+        <!-- Firespot folder loader -->
+        <div style="background:#0f172a;border-radius:6px;padding:7px 8px;margin:4px 0">
+          <div style="font-size:10px;color:#64748b;font-weight:700;letter-spacing:.6px;margin-bottom:5px">📁 โหลดจาก folder firespot/</div>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+            <div style="flex:1;min-width:70px">
+              <div style="font-size:9px;color:#475569;margin-bottom:2px">ปีเริ่ม</div>
+              <select id="fsYearFrom" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 4px;font-size:10px"></select>
+            </div>
+            <div style="flex:1;min-width:70px">
+              <div style="font-size:9px;color:#475569;margin-bottom:2px">ปีสิ้นสุด</div>
+              <select id="fsYearTo" style="width:100%;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 4px;font-size:10px"></select>
+            </div>
+          </div>
+          <button onclick="loadFirespotFolder()" style="width:100%;margin-top:5px;background:#1d4ed8;color:#fff;border:none;border-radius:4px;padding:4px;font-size:10px;cursor:pointer;font-weight:700">📂 โหลดทั้งหมด</button>
+          <div id="fsFolderStatus" style="font-size:9px;color:#475569;margin-top:4px"></div>
+        </div>
+
+        <!-- Upload GeoJSON -->
+        <div style="display:flex;gap:4px;margin:4px 0">
+          <button onclick="el('hsFileInput').click()" style="flex:1;background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:5px;padding:4px;font-size:10px;cursor:pointer">📂 Upload GeoJSON</button>
+          <button onclick="saveHotspotFile()" id="hsSaveBtn" style="flex:1;background:#1e293b;color:#94a3b8;border:1px solid #334155;border-radius:5px;padding:4px;font-size:10px;cursor:pointer;display:none">💾 บันทึกไฟล์</button>
+        </div>
+        <input type="file" id="hsFileInput" accept=".geojson,.json,.csv" style="display:none" onchange="loadHotspotFile(this)">
+        <div id="hsUploadStatus" style="font-size:9px;color:#475569;margin-bottom:4px"></div>
+
+        <div class="hs-list" id="hsList"><div style="font-size:11px;color:#475569;padding:4px 0">กำลังโหลด...</div></div>
+      </div>
+
+      <!-- PM2.5 -->
+      <div class="ps">
+        <div class="st">💨 PM2.5 คุณภาพอากาศ</div>
+        <div id="pm25Status" style="font-size:10px;color:#475569;margin-bottom:6px">กำลังโหลด...</div>
+        <div class="pm25-list" id="pm25List"></div>
+        <div style="font-size:10px;color:#334155;margin-top:5px">แหล่ง: Air4Thai · กรมควบคุมมลพิษ · เปิดชั้นข้อมูลในแท็บ "ชั้นข้อมูล"</div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="ps">
+        <div class="st">🚨 แจ้งเตือนพื้นที่เสี่ยง (<span id="alertCount">0</span>)</div>
+        <div style="font-size:10px;color:#475569;margin-bottom:6px">โรงเรียน 5 km · ชุมชน 3 km · ป่าอนุรักษ์ 1 km</div>
+        <div id="alertList" style="max-height:200px;overflow-y:auto">
+          <div class="alert-ok">✅ ไม่มีการแจ้งเตือน</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: PLAN ===== -->
+    <div class="tab-content" id="tab-plan">
+
+      <!-- Scenario name -->
+      <div class="plan-section">
+        <div class="plan-title">📋 ข้อมูลสถานการณ์</div>
+        <div class="form-row">
+          <label>ชื่อสถานการณ์ / แผนการดำเนินงาน</label>
+          <input class="form-input" id="scenName" placeholder="เช่น แผนรับมือไฟลุกลาม อ.ทองผาภูมิ">
+        </div>
+        <div class="form-row">
+          <label>วันที่ / เวลาจำลอง</label>
+          <input class="form-input" id="scenDate" type="datetime-local">
+        </div>
+        <div class="form-row">
+          <label>หมายเหตุ / แผนปฏิบัติการ</label>
+          <textarea class="form-input" id="scenNote" placeholder="บันทึกแผน เส้นทาง ทรัพยากรที่ใช้..."></textarea>
+        </div>
+      </div>
+
+      <!-- Wind sim -->
+      <div class="plan-section">
+        <div class="plan-title">💨 จำลองสภาพอากาศ</div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="lbl">ทิศทางลม (จาก)</span>
+            <span class="val" id="sWindDirVal">270° W</span>
+          </div>
+          <input type="range" id="sWindDir" min="0" max="359" value="270" oninput="onSlider()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="lbl">ความเร็วลม</span>
+            <span class="val" id="sWindSpdVal">15 km/h</span>
+          </div>
+          <input type="range" id="sWindSpd" min="2" max="80" value="15" oninput="onSlider()">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header">
+            <span class="lbl">ความชื้นสัมพัทธ์</span>
+            <span class="val" id="sHumidVal">45 %</span>
+          </div>
+          <input type="range" id="sHumid" min="10" max="95" value="45" oninput="onSlider()">
+        </div>
+
+        <div style="font-size:10px;color:#64748b;margin-bottom:6px">สถานการณ์สำเร็จรูป:</div>
+        <div class="preset-grid">
+          <button class="preset-btn" onclick="applyPreset('calm',this)">🌤 ลมสงบ<br><small>5 km/h</small></button>
+          <button class="preset-btn" onclick="applyPreset('north',this)">⬇ ลมเหนือ<br><small>18 km/h</small></button>
+          <button class="preset-btn" onclick="applyPreset('strong',this)">💨 ลมแรง<br><small>35 km/h</small></button>
+          <button class="preset-btn" onclick="applyPreset('critical',this)">🚨 วิกฤต<br><small>55 km/h</small></button>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+          <input type="checkbox" id="animWind" style="accent-color:#f59e0b;cursor:pointer">
+          <label for="animWind" style="font-size:11px;color:#94a3b8;cursor:pointer">🔄 หมุนลมอัตโนมัติ (demo)</label>
+        </div>
+      </div>
+
+      <!-- Hotspot input form -->
+      <div class="plan-section">
+        <div class="plan-title">🔥 เพิ่มจุดความร้อน</div>
+        <div class="mode-indicator show" id="modeHint">
+          💡 เลือกเครื่องมือ 🔥 แล้วคลิกบนแผนที่ — หรือกรอกพิกัดด้านล่าง
+        </div>
+        <div class="form-grid">
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">ละติจูด (°N)</label>
+            <input class="form-input" id="inLat" type="number" step="0.0001" placeholder="14.0023" style="font-size:11px">
+          </div>
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">ลองจิจูด (°E)</label>
+            <input class="form-input" id="inLon" type="number" step="0.0001" placeholder="99.5316" style="font-size:11px">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">FRP (MW)</label>
+            <input class="form-input" id="inFrp" type="number" min="1" max="500" value="25" style="font-size:11px">
+          </div>
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">แหล่งข้อมูล</label>
+            <select class="form-input" id="inSrc" style="font-size:11px">
+              <option>VIIRS</option><option>MODIS</option><option>Himawari</option><option>รายงานภาคสนาม</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-red" style="width:100%;padding:7px" onclick="addManualHotspot()">🔥 เพิ่มจุดความร้อน</button>
+      </div>
+
+      <!-- Placed items list -->
+      <div class="plan-section">
+        <div class="plan-title">📌 รายการที่วางไว้ (<span id="placedCount">0</span>)</div>
+        <div class="placed-list" id="placedList">
+          <div style="font-size:11px;color:#475569;padding:4px 0">ยังไม่มีรายการ — คลิกบนแผนที่เพื่อวาง</div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="generateSimHotspots()">🎲 สุ่มจุดความร้อน</button>
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="clearPlaced()">🗑 ล้างทั้งหมด</button>
+        </div>
+      </div>
+
+      <!-- ROUTING -->
+      <div class="plan-section">
+        <div class="plan-title">🚒 เส้นทางเข้าดับไฟ (OSRM)</div>
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">วาง 🏕 จุดบัญชาการ และมี 🔥 จุดความร้อน แล้วกดคำนวณเส้นทางที่ใกล้ที่สุด</div>
+        <div id="routeCard" class="route-card" style="display:none">
+          <div id="routeInfo" style="font-size:10px;color:#64748b;margin-bottom:6px"></div>
+          <table class="route-table">
+            <thead>
+              <tr>
+                <th>จุด</th>
+                <th>ระยะทาง</th>
+                <th>เวลา</th>
+              </tr>
+            </thead>
+            <tbody id="routeRows"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-blue" style="flex:1;padding:7px;font-size:12px" onclick="calcRoute()">🗺 คำนวณเส้นทาง</button>
+          <button class="btn btn-gray btn-sm" onclick="clearRoute()" title="ล้างเส้นทาง">✕</button>
+        </div>
+      </div>
+
+      <!-- Export -->
+      <div class="export-section">
+        <div class="plan-title">📤 บันทึก / ส่งออก</div>
+        <div class="export-btns">
+          <button class="export-btn" onclick="exportPDF()">📄 ส่งออก PDF</button>
+          <button class="export-btn" onclick="exportPlan()">📋 บันทึก JSON</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TAB: LAYERS ===== -->
+    <div class="tab-content" id="tab-layers">
+      <div class="ps">
+        <div class="st">ชั้นข้อมูลบนแผนที่</div>
+        <div class="toggle-list">
+          <div class="toggle-row"><input type="checkbox" id="lHs" checked onchange="toggleLayer(['hs-glow','hs-core','hs-label'],this)"><label for="lHs">🔴 จุดความร้อน (VIIRS/MODIS)</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lLabel" checked onchange="toggleLayer(['hs-label'],this)"><label for="lLabel">🔢 ค่า FRP (MW) บนแผนที่</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lSpread" checked onchange="toggleLayer(['fire-spread-casing','fire-spread','fire-spread-arrows'],this)"><label for="lSpread">🟠 ทิศทางไฟ + ลูกศร</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lWind" onchange="toggleLayer(['wind-arrows','wind-arrows-head'],this)"><label for="lWind">💨 Wind grid overlay</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lHill" checked onchange="map.setPaintProperty('hillshade','raster-opacity',this.checked?.30:0)"><label for="lHill">⛰ Hillshade / Terrain</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lPlaced" checked onchange="toggleLayer(['placed-icons'],this)"><label for="lPlaced">📌 รายการที่วางไว้</label></div>
+          <div class="toggle-row"><input type="checkbox" id="lRoute" checked onchange="toggleLayer(['route-line','route-casing'],this)"><label for="lRoute">🔵 เส้นทางดับไฟ (OSRM)</label></div>
+        </div>
+      </div>
+      <div class="ps">
+        <div class="st">ชั้นข้อมูลเพิ่มเติม</div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <input type="checkbox" id="lPM25" checked onchange="toggleLayer(['pm25-glow','pm25-bubble','pm25-label'],this)">
+            <label for="lPM25">💨 PM2.5 Air4Thai</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lSensitive" onchange="toggleLayer(['sensitive-dot'],this)">
+            <label for="lSensitive">⚠️ พื้นที่เสี่ยง — ชุมชน/สถานีดับไฟ</label>
+          </div>
+        </div>
+      </div>
+      <div class="ps">
+        <div class="st">📍 สถานที่สำคัญ (OSM)</div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <input type="checkbox" id="lSchool" onchange="toggleLayer(['poi-school-dot','poi-school-icon','poi-school-label'],this)">
+            <label for="lSchool">🏫 โรงเรียน</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lTemple" onchange="toggleLayer(['poi-temple-dot','poi-temple-icon','poi-temple-label'],this)">
+            <label for="lTemple">🛕 วัด</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lAbt" onchange="toggleLayer(['poi-abt-dot','poi-abt-icon','poi-abt-label'],this)">
+            <label for="lAbt">🏛 อบต / เทศบาล</label>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <button class="btn btn-gray btn-sm" style="flex:1" id="poiLoadBtn" onclick="fetchPOI(true)">🌐 โหลดออนไลน์</button>
+          <label class="btn btn-gray btn-sm" style="flex:1;text-align:center;cursor:pointer" title="โหลดไฟล์ GeoJSON ที่ดาวน์โหลดจาก overpass-turbo.eu">
+            📂 โหลดไฟล์
+            <input type="file" accept=".geojson,.json" style="display:none" onchange="loadPOIFromFile(this)">
+          </label>
+        </div>
+        <div id="poiStatus" style="font-size:10px;color:#64748b;margin-top:4px;text-align:center"></div>
+        <button id="poiSaveBtn" class="btn btn-green btn-sm" style="width:100%;margin-top:4px;font-size:10px;display:none" onclick="savePOIFile()">💾 บันทึก kanchanaburi_poi.geojson</button>
+        <button class="btn btn-gray btn-sm" style="width:100%;margin-top:4px;font-size:10px;opacity:.6" onclick="clearPOICache()">🗑 ล้างข้อมูล POI</button>
+        <div style="margin-top:6px;font-size:10px;color:#475569;line-height:1.6">
+          💡 <b style="color:#64748b">วิธีบันทึกถาวร</b><br>
+          1. รัน <code style="background:#0f172a;padding:1px 4px;border-radius:3px;color:#93c5fd">python fetch_poi.py</code><br>
+          2. วางไฟล์ <code style="background:#0f172a;padding:1px 4px;border-radius:3px;color:#93c5fd">kanchanaburi_poi.geojson</code> ในโฟลเดอร์เดียวกัน<br>
+          3. เปิด dashboard ผ่าน <code style="background:#0f172a;padding:1px 4px;border-radius:3px;color:#93c5fd">python -m http.server 8080</code> → โหลดอัตโนมัติทุกครั้ง
+        </div>
+      </div>
+      <!-- ─── พื้นที่เกษตร GISTDA ─── -->
+      <div class="ps">
+        <div class="st">🛰 พื้นที่เกษตรกรรม (GISTDA)</div>
+
+        <!-- แถว 1: GISTDA tile overlay -->
+        <div class="toggle-row" style="margin-bottom:6px">
+          <input type="checkbox" id="lGistdaLanduse" onchange="toggleGistdaTile(this.checked)">
+          <label for="lGistdaLanduse" style="font-size:11px">🗺 แผนที่การใช้ที่ดิน 1:50,000 <span style="color:#22d3ee;font-size:9px">(ไม่ต้องลงทะเบียน)</span></label>
+        </div>
+        <div id="gistdaTileOpRow" style="display:none;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#64748b;margin-bottom:2px">
+            <span>ความโปร่งใส</span><span id="gistdaOpVal">60%</span>
+          </div>
+          <input type="range" min="10" max="100" value="60" style="width:100%" oninput="map.setPaintProperty('gistda-landuse','raster-opacity',this.value/100);el('gistdaOpVal').textContent=this.value+'%'">
+          <!-- Legend จาก GISTDA MapServer /legend endpoint -->
+          <div style="margin-top:5px;display:grid;grid-template-columns:1fr 1fr;gap:3px 8px">
+            <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#94a3b8">
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAOUlEQVQ4je3MMREAMAgDQHIXI2isDjRWCp2Zk628gGef22GCSjDMuKGMejFtqKPhGDbU8cMQlXCOD1mQBQGdjzUFAAAAAElFTkSuQmCC" width="14" height="14" style="border-radius:2px;flex-shrink:0">ชุมชน/สิ่งปลูกสร้าง
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#94a3b8">
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANElEQVQ4je3MsREAMAgCQLljYEdxY1NbQxd+gGf1brkMwDJjQhn14kqoo+E4Eur4YziAc3wF+wPjmnL+FgAAAABJRU5ErkJggg==" width="14" height="14" style="border-radius:2px;flex-shrink:0">พื้นที่น้ำ
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#94a3b8">
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAOklEQVQ4jWPpPJv2n4FKoNx4FiMLA5UBy6iBFAMWyo1ABaMGUg5YqGAGChg1kHLAMgINLDeexUhNEwFbTAWWE4KQtQAAAABJRU5ErkJggg==" width="14" height="14" style="border-radius:2px;flex-shrink:0">พื้นที่ป่าไม้
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#94a3b8">
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAANUlEQVQ4je3MsREAMAgCQLljY+dwZlNbQxd+gOdub5kAA5YZE8qoF1dCHQ3HkVDHD0Ng4BwfWMQE4dzsVAwAAAAASUVORK5CYII=" width="14" height="14" style="border-radius:2px;flex-shrink:0">เกษตรกรรม
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#94a3b8">
+              <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAYAAACNiR0NAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAO0lEQVQ4jWNZFqDxn4FKIGrDDUYWBioDllEDKQYslBuBCkYNpBywUMEMFDBqIOWAZQQaGLXhBiM1TQQAXMsGNLw9dIQAAAAASUVORK5CYII=" width="14" height="14" style="border-radius:2px;flex-shrink:0">เบ็ดเตล็ด
+            </div>
+          </div>
+        </div>
+
+        <!-- แถว 2: GISTDA Crop API (แยกชนิดพืช) -->
+        <div style="border-top:1px solid #334155;padding-top:8px;margin-top:2px">
+          <div style="font-size:10px;color:#94a3b8;margin-bottom:6px">📡 ข้อมูลดาวเทียมรายพืช (อัปเดตทุก 2 สัปดาห์)</div>
+          <div class="toggle-list">
+            <div class="toggle-row">
+              <input type="checkbox" id="lAgriSugarcane" onchange="toggleLayer(['agri-sugarcane-fill','agri-sugarcane-line','agri-sugarcane-dot'],this)">
+              <label for="lAgriSugarcane"><span style="display:inline-block;width:10px;height:10px;background:#86efac;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌿 อ้อย</label>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" id="lAgriRice" onchange="toggleLayer(['agri-rice-fill','agri-rice-line','agri-rice-dot'],this)">
+              <label for="lAgriRice"><span style="display:inline-block;width:10px;height:10px;background:#fde68a;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌾 ข้าว</label>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" id="lAgriMaize" onchange="toggleLayer(['agri-maize-fill','agri-maize-line','agri-maize-dot'],this)">
+              <label for="lAgriMaize"><span style="display:inline-block;width:10px;height:10px;background:#fbbf24;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌽 ข้าวโพด</label>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" id="lAgriCassava" onchange="toggleLayer(['agri-cassava-fill','agri-cassava-line','agri-cassava-dot'],this)">
+              <label for="lAgriCassava"><span style="display:inline-block;width:10px;height:10px;background:#fca5a5;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🍠 มันสำปะหลัง</label>
+            </div>
+            <div class="toggle-row">
+              <input type="checkbox" id="lAgriFarmland" onchange="toggleLayer(['agri-farmland-fill','agri-farmland-line','agri-farmland-dot'],this)">
+              <label for="lAgriFarmland"><span style="display:inline-block;width:10px;height:10px;background:#94a3b8;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌱 เกษตรทั่วไป (OSM)</label>
+            </div>
+          </div>
+
+          <!-- GISTDA API Key (ฝังใน config แล้ว — แสดง input เฉพาะถ้าไม่มี key) -->
+          <div id="gistdaKeyRow" style="margin-top:8px;display:none">
+            <div style="font-size:10px;color:#64748b;margin-bottom:4px">🔑 GISTDA API Key <a href="https://api-gateway.gistda.or.th/v2" target="_blank" style="color:#60a5fa;font-size:9px">ลงทะเบียนฟรี ↗</a></div>
+            <div style="display:flex;gap:4px">
+              <input type="password" id="gistdaApiKey" placeholder="วาง API Key ที่นี่" style="flex:1;background:#0f172a;border:1px solid #334155;color:#e2e8f0;padding:4px 7px;border-radius:5px;font-size:10px;min-width:0">
+            </div>
+          </div>
+          <div style="margin-top:8px">
+            <button class="btn btn-blue btn-sm" onclick="fetchGistdaCrops()" style="width:100%">🛰 โหลดข้อมูลพืชเกษตร GISTDA</button>
+          </div>
+
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <label class="btn btn-gray btn-sm" style="flex:1;text-align:center;cursor:pointer">
+              📂 โหลดไฟล์ GeoJSON
+              <input type="file" accept=".geojson,.json" style="display:none" onchange="loadAgriFromFile(this)">
+            </label>
+          </div>
+          <div id="agriStatus" style="font-size:10px;color:#64748b;margin-top:4px;text-align:center"></div>
+          <button id="agriSaveBtn" class="btn btn-green btn-sm" style="width:100%;margin-top:4px;font-size:10px;display:none" onclick="saveAgriFile()">💾 บันทึก kanchanaburi_agri.geojson</button>
+          <button class="btn btn-gray btn-sm" style="width:100%;margin-top:4px;font-size:10px;opacity:.6" onclick="clearAgriCache()">🗑 ล้างข้อมูลเกษตร</button>
+        </div>
+      </div>
+      <div class="ps" style="display:none"><!-- legacy sensitive button placeholder -->
+        <button class="btn btn-gray btn-sm" style="width:100%" onclick="fetchSensitiveAreas(true)">🔄 โหลดพื้นที่เสี่ยง (OSM)</button>
+      </div>
+      <div class="ps">
+        <div class="st">ความโปร่งใสแผนที่</div>
+        <div class="slider-row">
+          <div class="slider-header"><span class="lbl">แผนที่ฐาน</span><span class="val" id="baseOpVal">85%</span></div>
+          <input type="range" id="baseOp" min="20" max="100" value="85" oninput="map.setPaintProperty('osm-base','raster-opacity',this.value/100);el('baseOpVal').textContent=this.value+'%'">
+        </div>
+        <div class="slider-row">
+          <div class="slider-header"><span class="lbl">Terrain overlay</span><span class="val" id="hillOpVal">30%</span></div>
+          <input type="range" id="hillOp" min="0" max="60" value="30" oninput="map.setPaintProperty('hillshade','raster-opacity',this.value/100);el('hillOpVal').textContent=this.value+'%'">
+        </div>
+      </div>
+      <div class="ps" style="margin-top:auto">
+        <div style="font-size:10px;color:#334155;line-height:1.8">
+          จุดความร้อน: Tamfire WFS (VIIRS/MODIS)<br>
+          อากาศ: Tomorrow.io API · PM2.5: Air4Thai/กรมควบคุมมลพิษ<br>
+          พื้นที่เสี่ยง: OpenStreetMap Overpass · เส้นทาง: OSRM<br>
+          Terrain: AWS SRTM 30m · © OpenStreetMap contributors
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /panel -->
+</div><!-- /main -->
+
+<!-- ไฟล์ key ส่วนตัว (gitignore ไว้ ไม่ขึ้น GitHub) — ถ้าไม่มีไฟล์นี้จะใช้ placeholder ด้านล่าง -->
+<script src="keys.local.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════
+//  CONFIG — ใส่ key จริงใน keys.local.js (ดูตัวอย่างใน config.js)
+// ═══════════════════════════════════════════════════════
+const LOCAL_KEYS = window.LOCAL_KEYS || {};
+const TOMORROW_KEY  = LOCAL_KEYS.TOMORROW_KEY || 'YOUR_TOMORROW_IO_KEY_HERE';
+const GISTDA_KEY    = LOCAL_KEYS.GISTDA_KEY   || 'YOUR_GISTDA_KEY_HERE';
+const KAN_LON = 99.5316, KAN_LAT = 14.0023;
+const KAN_BBOX = [97.5, 13.5, 100.5, 16.0];
+const REFRESH_MS = 15 * 60 * 1000;
+
+let simMode = true;
+
+// ── Admin Mode ──────────────────────────────────────────
+const ADMIN_PIN = '1234';   // ← เปลี่ยน PIN ตรงนี้
+let isAdmin = false;
+let _pinBuf = '';
+
+let currentTool = 'pan'; // pan | hotspot | command | team | water
+let placedItems = [];     // {type, lon, lat, frp?, name, id}
+let hsFeatures = [];      // sim hotspot features
+let simWindDeg = 270, simWindKmh = 15, simHumid = 45;
+let animInterval = null;
+let nextRefresh = Date.now() + REFRESH_MS;
+let cTimer = null;
+let placedMarkers = {};   // id -> maplibre Marker
+
+// ═══════════════════════════════════════════════════════
+//  DIRECTION UTILS
+// ═══════════════════════════════════════════════════════
+const CE = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const CT = ['เหนือ','เหนือ-ตอ.เหนือ','ตะวันออกเฉียงเหนือ','ตอ.-ตอ.เหนือ','ตะวันออก','ตอ.-ตอ.ใต้','ตะวันออกเฉียงใต้','ใต้-ตอ.ใต้','ใต้','ใต้-ตต.ใต้','ตะวันตกเฉียงใต้','ตต.-ตต.ใต้','ตะวันตก','ตต.-ตต.เหนือ','ตะวันตกเฉียงเหนือ','เหนือ-ตต.เหนือ'];
+const compassEN = d => CE[Math.round(d/22.5)%16];
+const compassTH = d => CT[Math.round(d/22.5)%16];
+const spreadDir = d => (d+180)%360;
+function arrowLine([lon,lat], deg, len=0.08){
+  const r=deg*Math.PI/180;
+  return [[lon,lat],[lon+len*Math.sin(r),lat+len*Math.cos(r)]];
+}
+const el = id => document.getElementById(id);
+
+// ═══════════════════════════════════════════════════════
+//  MAP
+// ═══════════════════════════════════════════════════════
+const map = new maplibregl.Map({
+  container:'map',
+  style:{
+    version:8,
+    glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
+    sources:{
+      osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap'},
+      terrain:{type:'raster',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/normal/{z}/{x}/{y}.png'],tileSize:256}
+    },
+    layers:[
+      {id:'osm-base',type:'raster',source:'osm',paint:{'raster-opacity':0.88}},
+      {id:'hillshade',type:'raster',source:'terrain',paint:{'raster-opacity':0.30,'raster-hue-rotate':190,'raster-saturation':-0.5}}
+    ]
+  },
+  center:[KAN_LON,KAN_LAT],zoom:8,
+  preserveDrawingBuffer:true
+});
+map.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
+map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-left');
+
+// ═══════════════════════════════════════════════════════
+//  MAP ON LOAD
+// ═══════════════════════════════════════════════════════
+map.on('load', () => {
+  // Sources
+  map.addSource('hotspots',   {type:'geojson',data:emptyFC()});
+  map.addSource('fireSpread', {type:'geojson',data:emptyFC()});
+  map.addSource('windGrid',   {type:'geojson',data:emptyFC()});
+  map.addSource('placed',     {type:'geojson',data:emptyFC()});
+  // Phase 2
+  map.addSource('pm25',      {type:'geojson',data:emptyFC()});
+  map.addSource('sensitive', {type:'geojson',data:emptyFC()});
+  map.addSource('poi-school',  {type:'geojson',data:emptyFC()});
+  map.addSource('poi-temple',  {type:'geojson',data:emptyFC()});
+  map.addSource('poi-abt',     {type:'geojson',data:emptyFC()});
+  // GISTDA Land Use tile (raster overlay — public, no auth)
+  map.addSource('gistda-landuse-src', {
+    type:'raster',
+    tiles:['https://gistdaportal.gistda.or.th/data/rest/services/L09_Landuse/L09_Landuse_GISTDA_50k/MapServer/tile/{z}/{y}/{x}'],
+    tileSize:256,
+    attribution:'© GISTDA'
+  });
+  map.addLayer({id:'gistda-landuse',type:'raster',source:'gistda-landuse-src',
+    layout:{visibility:'none'},
+    paint:{'raster-opacity':0.6}
+  });
+
+  // Agricultural land use (polygon)
+  map.addSource('agri-sugarcane', {type:'geojson',data:emptyFC()});
+  map.addSource('agri-rice',      {type:'geojson',data:emptyFC()});
+  map.addSource('agri-maize',     {type:'geojson',data:emptyFC()});
+  map.addSource('agri-cassava',   {type:'geojson',data:emptyFC()});
+  map.addSource('agri-farmland',  {type:'geojson',data:emptyFC()});
+  map.addSource('route',     {type:'geojson',data:emptyFC()});
+
+  // Hotspot glow — radius scales with FRP
+  map.addLayer({
+    id:'hs-glow',type:'circle',source:'hotspots',
+    paint:{
+      'circle-radius':['interpolate',['linear'],['coalesce',['get','frp'],1],
+        1,10, 10,16, 30,24, 80,36, 150,50, 300,68],
+      'circle-color':frpExpr(),
+      'circle-opacity':0.28,'circle-blur':0.75
+    }
+  });
+  // Hotspot core — radius scales with FRP
+  map.addLayer({
+    id:'hs-core',type:'circle',source:'hotspots',
+    paint:{
+      'circle-radius':['interpolate',['linear'],['coalesce',['get','frp'],1],
+        1,4, 10,7, 30,11, 80,16, 150,22, 300,30],
+      'circle-color':frpExpr(),
+      'circle-opacity':1,
+      'circle-stroke-width':['interpolate',['linear'],['coalesce',['get','frp'],1],1,1,80,2,300,3],
+      'circle-stroke-color':'rgba(255,255,255,.85)'
+    }
+  });
+  // FRP label — show MW value for significant fires
+  map.addLayer({
+    id:'hs-label',type:'symbol',source:'hotspots',
+    filter:['>',['coalesce',['get','frp'],0],20],
+    layout:{
+      'text-field':['concat',['to-string',['round',['coalesce',['get','frp'],0]]],' MW'],
+      'text-size':9,'text-offset':[0,1.6],'text-anchor':'top','text-allow-overlap':false
+    },
+    paint:{'text-color':'#fbbf24','text-halo-color':'#0f172a','text-halo-width':1.5}
+  });
+  // Fire spread casing (glow)
+  map.addLayer({
+    id:'fire-spread-casing',type:'line',source:'fireSpread',
+    paint:{'line-color':'#7c2d12','line-width':6,'line-opacity':0.25,'line-blur':3}
+  });
+  // Fire spread line
+  map.addLayer({
+    id:'fire-spread',type:'line',source:'fireSpread',
+    paint:{'line-color':'#f97316','line-width':2.5,'line-opacity':0.9,'line-dasharray':[4,2]}
+  });
+  // Fire spread arrowheads — ▶ along the line showing direction
+  map.addLayer({
+    id:'fire-spread-arrows',type:'symbol',source:'fireSpread',
+    layout:{
+      'symbol-placement':'line',
+      'text-field':'▶',
+      'text-size':['interpolate',['linear'],['coalesce',['get','frp'],1],1,12,80,16,300,20],
+      'symbol-spacing':45,
+      'text-keep-upright':false,
+      'text-rotation-alignment':'map',
+      'text-allow-overlap':true,
+      'text-ignore-placement':true
+    },
+    paint:{
+      'text-color':'#f97316',
+      'text-opacity':0.95,
+      'text-halo-color':'rgba(124,45,18,.7)',
+      'text-halo-width':1.5
+    }
+  });
+  // Wind grid
+  map.addLayer({
+    id:'wind-arrows',type:'line',source:'windGrid',
+    filter:['==',['get','ft'],'line'],
+    layout:{visibility:'none','line-cap':'round','line-join':'round'},
+    paint:{'line-color':'#60a5fa','line-width':2,'line-opacity':0.8}
+  });
+  map.addLayer({
+    id:'wind-arrows-head',type:'circle',source:'windGrid',
+    filter:['==',['get','ft'],'tip'],
+    layout:{visibility:'none'},
+    paint:{'circle-radius':3,'circle-color':'#93c5fd','circle-opacity':0.9,
+      'circle-stroke-width':1,'circle-stroke-color':'rgba(255,255,255,.5)'}
+  });
+  // Placed items circles
+  map.addLayer({
+    id:'placed-icons',type:'circle',source:'placed',
+    filter:['==',['get','type'],'hotspot'],
+    paint:{
+      'circle-radius':8,'circle-color':'#fbbf24',
+      'circle-stroke-width':2,'circle-stroke-color':'#f59e0b','circle-opacity':0.9
+    }
+  });
+
+  // ── Phase 2 layers ──────────────────────────────────
+  // Route casing (behind)
+  map.addLayer({id:'route-casing',type:'line',source:'route',
+    paint:{'line-color':'#1e40af','line-width':8,'line-opacity':0.4}});
+  // Route line
+  map.addLayer({id:'route-line',type:'line',source:'route',
+    paint:{'line-color':'#60a5fa','line-width':4,'line-opacity':0.95}});
+
+  // Sensitive area dots
+  map.addLayer({id:'sensitive-dot',type:'circle',source:'sensitive',
+    layout:{visibility:'none'},
+    paint:{
+      'circle-radius':6,
+      'circle-color':['match',['get','type'],'school','#a78bfa','fireStation','#38bdf8','#4ade80'],
+      'circle-opacity':0.85,'circle-stroke-width':1.5,'circle-stroke-color':'rgba(255,255,255,.55)'
+    }
+  });
+
+  // POI — โรงเรียน / วัด / อบต (symbol layers)
+  const poiLayerDef = (id, src, emoji, color) => {
+    map.addLayer({id:id+'-dot', type:'circle', source:src,
+      layout:{visibility:'none'},
+      paint:{'circle-radius':9,'circle-color':color,'circle-opacity':0.85,
+        'circle-stroke-width':1.5,'circle-stroke-color':'rgba(255,255,255,.6)'}
+    });
+    map.addLayer({id:id+'-icon', type:'symbol', source:src,
+      layout:{visibility:'none',
+        'text-field':emoji,'text-size':13,'text-anchor':'center',
+        'text-allow-overlap':true,'text-ignore-placement':true},
+      paint:{'text-color':'#ffffff'}
+    });
+    map.addLayer({id:id+'-label', type:'symbol', source:src,
+      layout:{visibility:'none',
+        'text-field':['get','name'],'text-size':10,'text-anchor':'top',
+        'text-offset':[0,1.1],'text-max-width':8,
+        'text-allow-overlap':false},
+      paint:{'text-color':'#f1f5f9','text-halo-color':'rgba(0,0,0,.75)','text-halo-width':1.5}
+    });
+    // popup on click
+    map.on('click', id+'-dot', e=>{
+      const p = e.features[0].properties;
+      new maplibregl.Popup({closeButton:false,maxWidth:'220px'})
+        .setLngLat(e.lngLat)
+        .setHTML(`<strong>${emoji} ${p.name}</strong><br><span style="font-size:10px;color:#94a3b8">${p.subtype||p.type}</span>`)
+        .addTo(map);
+    });
+    map.on('mouseenter', id+'-dot', ()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave', id+'-dot', ()=>updateCursor());
+  };
+  poiLayerDef('poi-school', 'poi-school', '🏫', '#6366f1');
+  poiLayerDef('poi-temple', 'poi-temple', '🛕', '#f59e0b');
+  poiLayerDef('poi-abt',    'poi-abt',    '🏛', '#22d3ee');
+
+  // ─── Agricultural polygon layers ──────────────────────
+  // agriDef: รองรับทั้ง Point (GISTDA grid) และ Polygon (OSM/file)
+  // layer naming: id+'-fill' และ id+'-line' → ใช้ร่วมกับ checkbox toggles
+  const agriDef = (id, src, color) => {
+    // Polygon fill (OSM / shapefile)
+    map.addLayer({id:id+'-fill', type:'fill', source:src, layout:{visibility:'none'},
+      filter:['==',['geometry-type'],'Polygon'],
+      paint:{'fill-color':color,'fill-opacity':0.30}});
+    map.addLayer({id:id+'-line', type:'line', source:src, layout:{visibility:'none'},
+      filter:['==',['geometry-type'],'Polygon'],
+      paint:{'line-color':color,'line-width':1,'line-opacity':0.7}});
+    // Point circle (GISTDA grid sampling) — แสดงเป็น dot ~8km radius ที่ zoom 8
+    map.addLayer({id:id+'-dot', type:'circle', source:src, layout:{visibility:'none'},
+      filter:['==',['geometry-type'],'Point'],
+      paint:{
+        'circle-radius':['interpolate',['linear'],['zoom'],6,4,10,14],
+        'circle-color':color,'circle-opacity':0.55,
+        'circle-stroke-width':1,'circle-stroke-color':color,'circle-stroke-opacity':0.8
+      }});
+    // Click popup (รองรับทั้ง polygon และ point)
+    ['fill','dot'].forEach(ltype=>{
+      map.on('click', id+'-'+ltype, e=>{
+        const p = e.features[0]?.properties||{};
+        new maplibregl.Popup({closeButton:true,maxWidth:'200px'})
+          .setLngLat(e.lngLat)
+          .setHTML(`<strong>🌾 ${p.cropLabel||p.crop||'เกษตรกรรม'}</strong><br>
+            <span style="font-size:10px;color:#64748b">${p.name||'จุดตรวจดาวเทียม GISTDA'}</span>`)
+          .addTo(map);
+      });
+      map.on('mouseenter', id+'-'+ltype, ()=>{ map.getCanvas().style.cursor='pointer'; });
+      map.on('mouseleave', id+'-'+ltype, ()=>updateCursor());
+    });
+  };
+  agriDef('agri-sugarcane', 'agri-sugarcane', '#4ade80');
+  agriDef('agri-rice',      'agri-rice',      '#fbbf24');
+  agriDef('agri-maize',     'agri-maize',     '#f59e0b');
+  agriDef('agri-cassava',   'agri-cassava',   '#f97316');
+  agriDef('agri-farmland',  'agri-farmland',  '#94a3b8');
+
+  // PM2.5 glow
+  map.addLayer({id:'pm25-glow',type:'circle',source:'pm25',
+    layout:{visibility:'visible'},
+    paint:{
+      'circle-radius':['interpolate',['linear'],['get','aqi'],0,20,100,26,200,36],
+      'circle-color':['get','color'],'circle-opacity':0.22,'circle-blur':0.7
+    }
+  });
+  // PM2.5 bubble
+  map.addLayer({id:'pm25-bubble',type:'circle',source:'pm25',
+    layout:{visibility:'visible'},
+    paint:{
+      'circle-radius':['interpolate',['linear'],['get','aqi'],0,11,100,15,200,20],
+      'circle-color':['get','color'],'circle-opacity':0.90,
+      'circle-stroke-width':1.5,'circle-stroke-color':'rgba(255,255,255,.7)'
+    }
+  });
+  // PM2.5 label — value centered inside bubble
+  map.addLayer({id:'pm25-label',type:'symbol',source:'pm25',
+    layout:{visibility:'visible',
+      'text-field':['to-string',['get','value']],
+      'text-size':10,'text-offset':[0,0],'text-anchor':'center','text-allow-overlap':true,'text-ignore-placement':true},
+    paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,0.4)','text-halo-width':1}
+  });
+
+  // PM2.5 popup
+  map.on('click','pm25-bubble',e=>{
+    const p=e.features[0].properties;
+    new maplibregl.Popup().setLngLat(e.lngLat)
+      .setHTML(`<strong style="color:${p.color}">💨 ${p.name}</strong><br>
+        ${(p.src==='air4thai'||p.src==='airgradient')?`PM2.5: <b>${p.value} μg/m³</b><br>`:`AQI: <b style="color:${p.color}">${p.aqi}</b><br>`}
+        ระดับ: <b style="color:${p.color}">${p.label}</b><br>
+        <span style="font-size:9px;color:#64748b">${
+          p.src==='air4thai'?'Air4Thai (PCD)':
+          p.src==='airgradient'?'AirGradient ONE (ในพื้นที่)':
+          'WAQI / aqicn.org'
+        }</span>`)
+
+      .addTo(map);
+  });
+  // Sensitive area popup
+  map.on('click','sensitive-dot',e=>{
+    const p=e.features[0].properties;
+    const icons={school:'🏫',fireStation:'🚒',village:'🏘'};
+    new maplibregl.Popup().setLngLat(e.lngLat)
+      .setHTML(`<strong>${icons[p.type]||'📍'} ${p.name}</strong><br>
+        <span style="color:#94a3b8;font-size:10px">${p.type==='school'?'โรงเรียน':p.type==='fireStation'?'สถานีดับเพลิง':'ชุมชน'}</span>`)
+      .addTo(map);
+  });
+  map.on('mouseenter','pm25-bubble',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','pm25-bubble',()=>updateCursor());
+  map.on('mouseenter','sensitive-dot',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','sensitive-dot',()=>updateCursor());
+
+  // Auto-fetch Phase 2 data
+  fetchPM25();
+  fetchSensitiveAreas(false);
+  // Auto-restore POI: ลองไฟล์ใน folder ก่อน → fallback localStorage
+  setTimeout(()=>loadPOIAuto(), 500);
+  // Auto-restore agricultural data
+  setTimeout(()=>loadAgriAuto(), 800);
+
+  // Hotspot popup
+  map.on('click','hs-core',e=>{
+    const p=e.features[0].properties;
+    const t=p.acq_localtime?new Date(p.acq_localtime).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'—';
+    new maplibregl.Popup()
+      .setLngLat(e.lngLat)
+      .setHTML(`<strong style="color:#f97316">🔥 Hotspot${p.sim?' <span style="color:#4ade80;font-size:10px">[SIM]</span>':''}</strong><br>
+        ดาวเทียม: <b>${p.src||'—'}</b><br>
+        FRP: <b>${p.frp?(+p.frp).toFixed(1)+' MW':'—'}</b><br>
+        Confidence: ${p.conf_viirs||'—'}<br>
+        เวลา: ${t} &nbsp; ${p.daynight==='D'?'☀️':'🌙'}`)
+      .addTo(map);
+  });
+  map.on('mouseenter','hs-core',()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','hs-core',()=>updateCursor());
+
+  // Map click handler
+  map.on('click', e=>{
+    if(currentTool==='pan') return;
+    e.preventDefault();
+    const {lng,lat}=e.lngLat;
+    handleMapClick(lng,lat);
+  });
+
+  // Init
+  if(simMode) startSim();
+  else { fetchAll(); startCountdown(); }
+
+  // Set default scenario date
+  const now=new Date(); now.setMinutes(0,0,0);
+  el('scenDate').value=now.toISOString().slice(0,16);
+});
+
+// ═══════════════════════════════════════════════════════
+//  TOOL MANAGEMENT
+// ═══════════════════════════════════════════════════════
+function setTool(t){
+  currentTool=t;
+  ['pan','hotspot','command','team','water','watch'].forEach(id=>{
+    const btn=el('tool'+id.charAt(0).toUpperCase()+id.slice(1));
+    if(btn) btn.classList.toggle('active',id===t);
+  });
+  updateCursor();
+  // Switch to plan tab when using placement tools
+  if(t!=='pan') switchTab('plan');
+}
+function updateCursor(){
+  const c={pan:'',hotspot:'crosshair',command:'crosshair',team:'crosshair',water:'crosshair'};
+  map.getCanvas().style.cursor=c[currentTool]||'';
+}
+
+// ═══════════════════════════════════════════════════════
+//  MAP CLICK → PLACE ITEM
+// ═══════════════════════════════════════════════════════
+function handleMapClick(lon,lat){
+  const typeMap={
+    hotspot:{emoji:'🔥',label:'จุดความร้อน',color:'#ef4444'},
+    command:{emoji:'🏕',label:'จุดบัญชาการ',color:'#3b82f6'},
+    team:   {emoji:'👥',label:'ทีมดับไฟ',color:'#22c55e'},
+    water:  {emoji:'💧',label:'แหล่งน้ำ',color:'#0ea5e9'},
+    watch:  {emoji:'👁',label:'จุดเฝ้าระวัง',color:'#f59e0b'}
+  };
+  const meta=typeMap[currentTool];
+  if(!meta) return;
+
+  const id='p_'+Date.now();
+  const frp=currentTool==='hotspot'?+(el('inFrp').value||25):null;
+  const src=currentTool==='hotspot'?(el('inSrc').value||'รายงานภาคสนาม'):null;
+  const item={id,type:currentTool,lon,lat,frp,src,
+    name:`${meta.label} #${placedItems.filter(x=>x.type===currentTool).length+1}`,
+    supervisor:'',phone:'',lineToken:''};
+  placedItems.push(item);
+
+  // Add map marker
+  const el2=document.createElement('div');
+  el2.style.cssText=`font-size:20px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))`;
+  el2.textContent=meta.emoji;
+  el2.title=item.name;
+  const marker=new maplibregl.Marker({element:el2}).setLngLat([lon,lat]).addTo(map);
+  // Watch point: draw semi-transparent surveillance ring on the map
+  if(currentTool==='watch'){
+    const watchCircle=drawWatchCircle(lon,lat,id);
+    marker._watchCircle=watchCircle;
+  }
+
+  marker.getElement().addEventListener('click',()=>{
+    const cur=placedItems.find(x=>x.id===id)||item;
+    new maplibregl.Popup({closeButton:false}).setLngLat([lon,lat])
+      .setHTML(getItemPopupHTML(cur))
+      .addTo(map);
+  });
+  placedMarkers[id]=marker;
+
+  // If hotspot type: also add to hotspot GeoJSON
+  if(currentTool==='hotspot'){
+    const f={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},
+      properties:{id,frp,src,conf_viirs:'รายงาน',daynight:'D',acq_localtime:new Date().toISOString(),sim:true,manual:true}};
+    hsFeatures.push(f);
+    pushHotspotData();
+  }
+
+  renderPlacedList();
+  updateFireSpread(simWindDeg);
+}
+
+// ═══════════════════════════════════════════════════════
+//  MANUAL HOTSPOT FROM FORM
+// ═══════════════════════════════════════════════════════
+function addManualHotspot(){
+  const lat=+el('inLat').value, lon=+el('inLon').value;
+  if(!lat||!lon){ alert('กรุณากรอกพิกัด'); return; }
+  currentTool='hotspot';
+  handleMapClick(lon,lat);
+  map.flyTo({center:[lon,lat],zoom:11,duration:800});
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDER PLACED LIST
+// ═══════════════════════════════════════════════════════
+function renderPlacedList(){
+  const list=el('placedList');
+  el('placedCount').textContent=placedItems.length;
+  if(!placedItems.length){
+    list.innerHTML='<div style="font-size:11px;color:#475569;padding:4px 0">ยังไม่มีรายการ</div>';
+    return;
+  }
+  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
+  const editable=['watch','command'];
+  list.innerHTML=placedItems.map(item=>`
+    <div class="placed-item" id="pi-${item.id}">
+      <div style="flex:1;min-width:0">
+        <div class="pi-label">${icons[item.type]||'📍'} ${escHtml(item.name)}</div>
+        <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}</div>
+        ${item.supervisor?`<div class="pi-meta" style="color:#f59e0b">👤 ${escHtml(item.supervisor)}${item.phone?' · 📞 '+escHtml(item.phone):''}</div>`:''}
+        ${item.lineToken?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ LINE Notify พร้อม</div>`:''}
+      </div>
+      <div style="display:flex;gap:2px;flex-shrink:0">
+        ${(simMode||isAdmin) && editable.includes(item.type)?`<button class="del" onclick="togglePD('${item.id}')" title="แก้ไข" style="font-size:12px">✏️</button>`:''}
+        ${(simMode||isAdmin)?`<button class="del" onclick="removePlaced('${item.id}')">×</button>`:''}
+      </div>
+    </div>
+    ${editable.includes(item.type)?`
+    <div class="pd-form" id="pd-${item.id}">
+      <div class="pd-row">
+        <label class="pd-label">ชื่อจุด</label>
+        <input class="pd-input" value="${escHtml(item.name)}" oninput="updateItemField('${item.id}','name',this.value);refreshPlacedMeta('${item.id}')">
+      </div>
+      <div class="pd-row">
+        <label class="pd-label">หัวหน้าจุด</label>
+        <input class="pd-input" value="${escHtml(item.supervisor||'')}" placeholder="ชื่อ-สกุล หัวหน้า" oninput="updateItemField('${item.id}','supervisor',this.value);refreshPlacedMeta('${item.id}')">
+      </div>
+      <div class="pd-row">
+        <label class="pd-label">เบอร์ติดต่อ</label>
+        <input class="pd-input" type="tel" value="${escHtml(item.phone||'')}" placeholder="08x-xxx-xxxx" oninput="updateItemField('${item.id}','phone',this.value)">
+      </div>
+      ${item.type==='watch'?`<div class="pd-row">
+        <label class="pd-label">LINE Notify Token &nbsp;<a href="https://notify-bot.line.me/my/" target="_blank" style="color:#4ade80;text-decoration:none;font-size:9px">↗ รับ token</a></label>
+        <input class="pd-input" value="${escHtml(item.lineToken||'')}" placeholder="วาง token จาก notify-bot.line.me/my/" oninput="updateItemField('${item.id}','lineToken',this.value);refreshPlacedMeta('${item.id}')">
+        <div class="pd-hint">เมื่อไฟเข้ารัศมี 5 km → แจ้งเตือนอัตโนมัติ</div>
+      </div>`:''}
+    </div>`:''}
+  `).join('');
+}
+
+function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function togglePD(id){el('pd-'+id)?.classList.toggle('show');}
+function updateItemField(id,field,value){const x=placedItems.find(i=>i.id===id);if(x) x[field]=value;}
+function refreshPlacedMeta(id){
+  const item=placedItems.find(x=>x.id===id);if(!item)return;
+  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
+  const c=el('pi-'+id);if(!c)return;
+  const lbl=c.querySelector('.pi-label');if(lbl)lbl.textContent=`${icons[item.type]||'📍'} ${item.name}`;
+}
+
+function removePlaced(id){
+  placedItems=placedItems.filter(x=>x.id!==id);
+  hsFeatures=hsFeatures.filter(x=>x.properties?.id!==id);
+  if(placedMarkers[id]){
+    // Remove watch circle layer/source if present
+    const m=placedMarkers[id];
+    if(m._watchCircle){
+      const {lids,sid}=m._watchCircle;
+      (lids||[]).forEach(l=>{ if(map.getLayer(l)) map.removeLayer(l); });
+      if(map.getSource(sid)) map.removeSource(sid);
+    }
+    m.remove(); delete placedMarkers[id];
+  }
+  pushHotspotData();
+  renderPlacedList();
+  updateFireSpread(simWindDeg);
+}
+
+function clearPlaced(){
+  placedItems.forEach(item=>{
+    const m=placedMarkers[item.id];
+    if(m){
+      if(m._watchCircle){
+        const {lids,sid}=m._watchCircle;
+        (lids||[]).forEach(l=>{ if(map.getLayer(l)) map.removeLayer(l); });
+        if(map.getSource(sid)) map.removeSource(sid);
+      }
+      m.remove();
+    }
+  });
+  placedItems=[]; hsFeatures=[]; placedMarkers={};
+  pushHotspotData();
+  renderPlacedList();
+  updateHotspotList([]);
+  el('hsCount').textContent=0;
+}
+
+// ═══════════════════════════════════════════════════════
+//  SIM HOTSPOT GENERATOR (random)
+// ═══════════════════════════════════════════════════════
+const ZONES=[
+  [98.50,15.40,80,'ทองผาภูมิ-ชายแดน'],[98.65,15.20,60,'ทองผาภูมิ'],
+  [98.80,15.05,45,'สังขละบุรี'],[99.00,14.90,50,'บ้องตี้'],
+  [98.90,14.70,35,'ศรีสวัสดิ์เหนือ'],[98.70,14.55,40,'ศรีสวัสดิ์'],
+  [99.10,14.40,25,'เลาขวัญ'],[99.30,14.30,30,'หนองปรือ'],
+  [99.60,14.50,20,'บ่อพลอย'],[98.60,14.20,55,'ไทรโยค'],
+  [98.80,14.10,45,'ไทรโยค-เขาช่อง'],[99.00,14.00,30,'เมืองกาญจน์เหนือ'],
+  [98.50,14.80,70,'ป่าตะวันตก'],[98.40,15.00,65,'เขตรักษาพันธุ์สัตว์ป่า'],
+  [99.50,15.10,28,'ด่านมะขามเตี้ย']
+];
+
+function generateSimHotspots(){
+  // clear old sim hotspots (not manual ones)
+  hsFeatures=hsFeatures.filter(f=>f.properties?.manual);
+  const count=30+Math.floor(Math.random()*20);
+  for(let i=0;i<count;i++){
+    const z=ZONES[Math.floor(Math.random()*ZONES.length)];
+    const lon=z[0]+(Math.random()-.5)*.3, lat=z[1]+(Math.random()-.5)*.3;
+    const frp=+(z[2]*(0.5+Math.random())).toFixed(1);
+    const src=['J1_VIIRS','J2_VIIRS','SUOMI_VIIRS','MODIS'][Math.floor(Math.random()*4)];
+    const acq=new Date(Date.now()-Math.random()*23*3600000).toISOString();
+    hsFeatures.push({
+      type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},
+      properties:{id:'sim_'+i,frp,src,conf_viirs:['nominal','high'][Math.floor(Math.random()*2)],
+        daynight:Math.random()>.4?'D':'N',acq_localtime:acq,sim:true,manual:false}
+    });
+  }
+  pushHotspotData();
+  updateFireSpread(simWindDeg);
+  updateHotspotList(hsFeatures);
+  el('hsCount').textContent=hsFeatures.length;
+}
+
+function pushHotspotData(){
+  const fc={type:'FeatureCollection',features:hsFeatures};
+  if(map.getSource('hotspots')) map.getSource('hotspots').setData(fc);
+}
+
+// ═══════════════════════════════════════════════════════
+//  SIMULATION — WEATHER
+// ═══════════════════════════════════════════════════════
+function startSim(){
+  generateSimHotspots();
+  applyWeather({
+    windDirection:simWindDeg,windSpeed:simWindKmh/3.6,windGust:simWindKmh/3.6*1.4,
+    temperature:32,humidity:simHumid,precipitationIntensity:0,pressureSurfaceLevel:1008
+  },'🧪 จำลองข้อมูล');
+}
+
+function onSlider(){
+  simWindDeg=+el('sWindDir').value;
+  simWindKmh=+el('sWindSpd').value;
+  simHumid  =+el('sHumid').value;
+  el('sWindDirVal').textContent=`${simWindDeg}° ${compassEN(simWindDeg)}`;
+  el('sWindSpdVal').textContent=`${simWindKmh} km/h`;
+  el('sHumidVal').textContent  =`${simHumid} %`;
+  applyWeather({
+    windDirection:simWindDeg,windSpeed:simWindKmh/3.6,windGust:simWindKmh/3.6*1.4,
+    temperature:32,humidity:simHumid,precipitationIntensity:0,pressureSurfaceLevel:1008
+  },'🧪 จำลองข้อมูล');
+}
+
+function applyPreset(name,btn){
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const p={calm:{dir:90,spd:5,hum:70},north:{dir:0,spd:18,hum:50},strong:{dir:225,spd:35,hum:35},critical:{dir:270,spd:55,hum:20}};
+  const v=p[name]; simWindDeg=v.dir; simWindKmh=v.spd; simHumid=v.hum;
+  el('sWindDir').value=v.dir; el('sWindSpd').value=v.spd; el('sHumid').value=v.hum;
+  onSlider();
+  generateSimHotspots();
+}
+
+el('animWind').addEventListener('change',e=>{
+  if(animInterval){clearInterval(animInterval);animInterval=null;}
+  if(e.target.checked){
+    animInterval=setInterval(()=>{
+      simWindDeg=(simWindDeg+3)%360;
+      el('sWindDir').value=simWindDeg;
+      onSlider();
+    },400);
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+//  WEATHER → UI + MAP
+// ═══════════════════════════════════════════════════════
+function applyWeather(v,timeLabel){
+  const sKmh=(v.windSpeed*3.6).toFixed(1);
+  const gKmh=(v.windGust *3.6).toFixed(1);
+  el('windSpeed').textContent=sKmh+' km/h';
+  el('windGust').textContent =gKmh+' km/h';
+  el('windDir').textContent  =`${compassEN(v.windDirection)} ${Math.round(v.windDirection)}°`;
+  // Wind blow direction arrow (Unicode)
+  const ARROWS=['↓','↙','←','↖','↑','↗','→','↘'];
+  const sd2=spreadDir(v.windDirection);
+  const arrowChar=ARROWS[Math.round(sd2/45)%8];
+  el('windArrow').textContent=arrowChar+' '+compassEN(sd2);
+  el('rain').textContent     =(+(v.precipitationIntensity||0)).toFixed(1);
+  el('pressure').textContent =Math.round(v.pressureSurfaceLevel||0);
+  el('temp').textContent     =(+(v.temperature||0)).toFixed(1);
+  el('humidity').textContent =Math.round(v.humidity||0);
+  el('wxTime').textContent   =(timeLabel||'อัปเดต')+' · '+new Date().toLocaleTimeString('th-TH');
+  el('needle').style.transform=`rotate(${v.windDirection}deg)`;
+
+  const sd=spreadDir(v.windDirection);
+  el('fireDir').textContent=`${compassEN(sd)} (${Math.round(sd)}°)`;
+  el('fireSub').textContent=`ไฟลุกลามไปทาง${compassTH(sd)}`;
+
+  const spd=+sKmh;
+  let cls='risk-low',lbl='🟢 ความเสี่ยงต่ำ';
+  if(spd>30){cls='risk-high';lbl='🔴 ความเสี่ยงสูงมาก';}
+  else if(spd>15){cls='risk-medium';lbl='🟡 ความเสี่ยงปานกลาง';}
+  el('riskPill').innerHTML=`<span class="risk-pill ${cls}">${lbl} · ลม ${spd} km/h</span>`;
+
+  // sync ลมจริงเข้า simulation slider
+  simWindDeg  = Math.round(v.windDirection);
+  simWindKmh  = Math.round(+sKmh);
+  el('sWindDir').value = simWindDeg;
+  el('sWindSpd').value = Math.min(simWindKmh, 80);
+  el('sWindDirVal').textContent = `${simWindDeg}° ${compassEN(simWindDeg)}`;
+  el('sWindSpdVal').textContent = `${simWindKmh} km/h`;
+
+  updateFireSpread(v.windDirection);
+  updateWindGrid(v.windDirection);
+}
+
+function updateFireSpread(windDir){
+  if(!map.getSource('fireSpread')) return;
+  const sd=spreadDir(windDir);
+  const lines=hsFeatures.map(f=>{
+    const frp=f.properties?.frp||1;
+    // Short arrows — just enough to show direction clearly
+    const len=0.045+Math.min(frp/300,1)*0.035; // 0.045–0.08°
+    return{
+      type:'Feature',
+      geometry:{type:'LineString',coordinates:arrowLine(f.geometry.coordinates,sd,len)},
+      properties:{frp}
+    };
+  });
+  map.getSource('fireSpread').setData({type:'FeatureCollection',features:lines});
+}
+
+function updateWindGrid(windDir){
+  if(!map.getSource('windGrid')) return;
+  const blowDir = spreadDir(windDir); // ทิศทางที่ลมพัดไป
+  const len = 0.06;                   // ความยาวลูกศร (~6.5 km)
+  const features=[];
+  // grid ทั่ว Kanchanaburi ระยะ 0.3° (~33 km)
+  for(let lat=13.6; lat<=16.1; lat+=0.3)
+    for(let lon=97.6; lon<=100.6; lon+=0.3){
+      const r = blowDir * Math.PI / 180;
+      const endLon = lon + len * Math.sin(r);
+      const endLat = lat + len * Math.cos(r);
+      // เส้นลูกศร
+      features.push({type:'Feature',
+        geometry:{type:'LineString',coordinates:[[lon,lat],[endLon,endLat]]},
+        properties:{ft:'line'}});
+      // จุดปลาย (arrowhead)
+      features.push({type:'Feature',
+        geometry:{type:'Point',coordinates:[endLon,endLat]},
+        properties:{ft:'tip'}});
+    }
+  map.getSource('windGrid').setData({type:'FeatureCollection',features});
+}
+
+// ═══════════════════════════════════════════════════════
+//  FETCH (REAL MODE)
+// ═══════════════════════════════════════════════════════
+async function fetchWeatherOpenMeteo(){
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${KAN_LAT}&longitude=${KAN_LON}`+
+    `&current=temperature_2m,relative_humidity_2m,precipitation,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m`+
+    `&wind_speed_unit=ms&timezone=Asia%2FBangkok`;
+  const j=await(await fetch(url)).json();
+  if(!j.current) throw new Error('no data');
+  const c=j.current;
+  return {
+    windSpeed:    c.wind_speed_10m,
+    windDirection:c.wind_direction_10m,
+    windGust:     c.wind_gusts_10m,
+    temperature:  c.temperature_2m,
+    humidity:     c.relative_humidity_2m,
+    precipitationIntensity: c.precipitation,
+    pressureSurfaceLevel:   c.surface_pressure
+  };
+}
+
+async function fetchWeather(){
+  if(simMode) return;
+  try{
+    const url=`https://api.tomorrow.io/v4/weather/realtime?location=${KAN_LAT},${KAN_LON}&fields=windSpeed,windDirection,windGust,pressureSurfaceLevel,precipitationIntensity,temperature,humidity&units=metric&apikey=${TOMORROW_KEY}`;
+    const j=await(await fetch(url)).json();
+    if(!j.data?.values) throw new Error(j.message||'no data');
+    applyWeather(j.data.values,'อัปเดต (Tomorrow.io)');
+  }catch(e){
+    console.warn('[Weather] Tomorrow.io failed, fallback → Open-Meteo',e);
+    try{
+      const v=await fetchWeatherOpenMeteo();
+      applyWeather(v,'อัปเดต (Open-Meteo)');
+    }catch(e2){
+      console.error('[Weather] Open-Meteo also failed',e2);
+      el('wxTime').textContent='⚠️ โหลดอากาศไม่สำเร็จ';
+    }
+  }
+}
+
+// ─── Firespot folder loader ───────────────────────────────
+(function initFsYearSelects(){
+  const curYear = new Date().getFullYear();
+  const minYear = 2020;
+  ['fsYearFrom','fsYearTo'].forEach(id=>{
+    // delay เพื่อรอ DOM ready
+    setTimeout(()=>{
+      const sel = el(id);
+      if(!sel) return;
+      for(let y=curYear; y>=minYear; y--){
+        const opt = document.createElement('option');
+        opt.value = y; opt.textContent = y;
+        sel.appendChild(opt);
+      }
+      if(id==='fsYearFrom') sel.value = curYear;
+      if(id==='fsYearTo')   sel.value = curYear;
+    }, 300);
+  });
+})();
+
+async function loadFirespotFolder(){
+  const fromY = +el('fsYearFrom').value;
+  const toY   = +el('fsYearTo').value;
+  if(fromY > toY){ el('fsFolderStatus').textContent='⚠️ ปีเริ่มต้องไม่เกินปีสิ้นสุด'; return; }
+
+  const status = el('fsFolderStatus');
+  status.textContent = '⏳ กำลังโหลด...';
+
+  // สร้าง list ชื่อไฟล์ตาม pattern จริง
+  const curYear = new Date().getFullYear();
+  const filenames = [];
+  for(let y=fromY; y<=toY; y++){
+    if(y < curYear){
+      // ปีก่อนหน้า → annual file
+      filenames.push(`hotspots_all_${y}.csv`);
+    } else {
+      // ปีปัจจุบัน → monthly files (01–12)
+      for(let m=1; m<=12; m++){
+        filenames.push(`hotspots_month_${String(m).padStart(2,'0')}_${y}.csv`);
+      }
+    }
+  }
+
+  let allFeatures=[], loaded=[], missing=[];
+  for(const fname of filenames){
+    try{
+      const r = await fetch(`./firespot/${fname}`);
+      if(!r.ok){ missing.push(fname); continue; }
+      const text = await r.text();
+      const feats = parseTamfireCSV(text);
+      allFeatures.push(...feats);
+      loaded.push(fname);
+      status.textContent = `⏳ โหลดแล้ว ${loaded.length} ไฟล์ (${allFeatures.length} จุด)...`;
+    }catch(e){ missing.push(fname); }
+  }
+
+  if(!allFeatures.length){
+    status.textContent = `⚠️ ไม่พบไฟล์ใน firespot/ (ตรวจสอบชื่อไฟล์)`;
+    return;
+  }
+
+  // filter เฉพาะกาญจนบุรี
+  const [minLon,minLat,maxLon,maxLat] = KAN_BBOX;
+  const inArea = allFeatures.filter(f=>{
+    const [lo,la]=f.geometry.coordinates;
+    return lo>=minLon&&lo<=maxLon&&la>=minLat&&la<=maxLat;
+  });
+  const filtered = inArea.length>0 ? inArea : allFeatures;
+
+  const manual = hsFeatures.filter(f=>f.properties?.manual);
+  hsFeatures   = [...manual, ...filtered];
+  pushHotspotData();
+  updateHotspotList(hsFeatures);
+  el('hsCount').textContent = hsFeatures.length;
+  status.textContent = `✅ ${filtered.length} จุด จาก ${loaded.length} ไฟล์ (${fromY}–${toY})`;
+  el('hsSaveBtn').style.display = '';
+}
+
+// ─── Historical hotspot helpers ──────────────────────────
+function hsHistQuick(days){
+  const to   = new Date();
+  const from = new Date(to);
+  from.setDate(from.getDate() - days);
+  const fmt  = d => d.toISOString().slice(0,10);
+  el('hsDateFrom').value = fmt(from);
+  el('hsDateTo').value   = fmt(to);
+}
+
+async function fetchHotspotsHistorical(){
+  const from = el('hsDateFrom').value;
+  const to   = el('hsDateTo').value;
+  if(!from || !to){ el('hsHistStatus').textContent='⚠️ กรุณาเลือกวันที่'; return; }
+  if(from > to)   { el('hsHistStatus').textContent='⚠️ วันเริ่มต้องไม่เกินวันสิ้นสุด'; return; }
+
+  const status = el('hsHistStatus');
+  status.textContent = '⏳ กำลังโหลด...';
+  el('hsList').innerHTML = '<div style="font-size:11px;color:#475569;padding:4px 0">กำลังโหลด...</div>';
+
+  const [a,b,c,d] = KAN_BBOX;
+  const bboxFilter = `BBOX(geom,${a},${b},${c},${d})`;
+  // tamfire ใช้ acq_localtime เป็น datetime — ลอง 3 field name fallback
+  const dateFields = ['acq_localtime','acq_date','date'];
+
+  let features = null;
+  for(const field of dateFields){
+    try{
+      const timeFilter = `${field} DURING ${from}T00:00:00Z/${to}T23:59:59Z`;
+      const cql = encodeURIComponent(`${bboxFilter} AND ${timeFilter}`);
+      const url = `https://tamfire.net/geoserver/tamfire/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=tamfire:hotspot&outputFormat=application/json&count=2000&CQL_FILTER=${cql}`;
+      const j   = await (await fetch(url)).json();
+      if(Array.isArray(j.features)){
+        features = j.features;
+        console.log(`[HS-hist] field="${field}" → ${features.length} features`);
+        break;
+      }
+    }catch(e){ console.warn(`[HS-hist] field="${field}" failed`,e); }
+  }
+
+  // fallback: ถ้า DURING ไม่ work ลอง BETWEEN syntax
+  if(features === null){
+    try{
+      const cql = encodeURIComponent(`${bboxFilter} AND acq_localtime BETWEEN '${from}' AND '${to}'`);
+      const url = `https://tamfire.net/geoserver/tamfire/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=tamfire:hotspot&outputFormat=application/json&count=2000&CQL_FILTER=${cql}`;
+      const j   = await (await fetch(url)).json();
+      features  = j.features || [];
+    }catch(e){ features = []; }
+  }
+
+  if(!features.length){
+    status.textContent = `ไม่พบจุดความร้อนในช่วง ${from} – ${to}`;
+    el('hsList').innerHTML = '<div style="font-size:11px;color:#475569;padding:4px 0">ไม่พบข้อมูล</div>';
+    return;
+  }
+
+  // merge กับ manual features (ไม่ลบจุดที่วางมือ)
+  const manual = hsFeatures.filter(f=>f.properties?.manual);
+  hsFeatures   = [...manual, ...features];
+  pushHotspotData();
+  updateHotspotList(hsFeatures);
+  el('hsCount').textContent = hsFeatures.length;
+  status.textContent = `✅ ${features.length} จุด (${from} – ${to})`;
+}
+
+async function fetchHotspots(){
+  if(simMode) return;
+  try{
+    const [a,b,c,d]=KAN_BBOX;
+    const url=`https://tamfire.net/geoserver/tamfire/ows?service=WFS&version=2.0.0&request=GetFeature&typeName=tamfire:hotspot&outputFormat=application/json&count=800&CQL_FILTER=BBOX(geom,${a},${b},${c},${d})`;
+    const j=await(await fetch(url)).json();
+    hsFeatures=(j.features||[]);
+    pushHotspotData();
+    updateHotspotList(hsFeatures);
+    el('hsCount').textContent=hsFeatures.length;
+  }catch(e){
+    console.error('[Hotspot]',e);
+    el('hsList').innerHTML='<div style="font-size:11px;color:#475569">⚠️ โหลดข้อมูลไม่สำเร็จ</div>';
+  }
+}
+
+async function fetchAll(){
+  if(simMode){startSim();return;}
+  // visual feedback
+  const btn=document.querySelector('button[onclick="fetchAll()"]');
+  if(btn){btn.textContent='↻ …';btn.disabled=true;}
+  await Promise.allSettled([fetchWeather(),fetchHotspots(),fetchPM25()]);
+  nextRefresh=Date.now()+REFRESH_MS;
+  if(btn){btn.textContent='↻ รีเฟรช';btn.disabled=false;}
+}
+
+// ═══════════════════════════════════════════════════════
+//  HOTSPOT LIST
+// ═══════════════════════════════════════════════════════
+function updateHotspotList(features){
+  const list=el('hsList');
+  if(!features.length){list.innerHTML='<div style="font-size:11px;color:#475569;padding:4px 0">ไม่พบจุดความร้อน</div>';return;}
+  const sorted=[...features].sort((a,b)=>(b.properties.frp||0)-(a.properties.frp||0));
+  list.innerHTML=sorted.slice(0,25).map(f=>{
+    const p=f.properties,[lon,lat]=f.geometry.coordinates;
+    const frp=p.frp?(+p.frp).toFixed(1):'—';
+    const t=p.acq_localtime?new Date(p.acq_localtime).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'—';
+    const col=p.frp>=80?'#dc2626':p.frp>=30?'#f97316':'#fbbf24';
+    const dn=p.daynight==='D'?'☀️':'🌙';
+    const sim=p.sim?'<span style="color:#4ade80;font-size:9px"> [SIM]</span>':'';
+    return `<div class="hs-item" onclick="map.flyTo({center:[${lon},${lat}],zoom:12,duration:800})">
+      <div class="hs-dot" style="background:${col}"></div>
+      <div>
+        <div class="hs-name">${dn} ${p.src||'VIIRS'} · FRP ${frp} MW${sim}</div>
+        <div class="hs-meta">${(+lat).toFixed(4)}°N ${(+lon).toFixed(4)}°E · ${t}</div>
+      </div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  SIM / REAL TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleSimMode(){
+  simMode=!simMode;
+  const dot=el('statusDot');
+  dot.classList.toggle('sim',simMode);
+  el('modeBadge').textContent=simMode?'🧪 SIM MODE':'🟢 LIVE';
+  el('modeBadge').className='badge'+(simMode?' sim':'');
+  el('modeToggleBtn').textContent=simMode?'ใช้ข้อมูลจริง':'ใช้ข้อมูลจำลอง';
+  if(simMode){
+    // กลับ sim → Admin ไม่จำเป็นต้อง login อีก
+    startSim(); el('countdown').textContent='SIM MODE';
+  } else {
+    fetchAll(); startCountdown();
+  }
+  updateAdminUI();
+}
+
+// ═══════════════════════════════════════════════════════
+//  ADMIN MODE — PIN LOGIN
+// ═══════════════════════════════════════════════════════
+function updateAdminUI(){
+  // ปุ่ม Admin Login โชว์เฉพาะโหมด Live + ยังไม่ login
+  el('adminBtn').style.display    = (!simMode && !isAdmin) ? '' : 'none';
+  el('adminBadge').style.display  = isAdmin ? '' : 'none';
+  el('adminLogoutBtn').style.display = isAdmin ? '' : 'none';
+
+  // เครื่องมือวางจุด → โชว์ทุกโหมด
+  document.body.classList.add('admin-mode');
+}
+
+function showAdminLogin(){
+  _pinBuf = '';
+  renderPinDots();
+  el('pinError').textContent = '';
+  el('adminOverlay').classList.add('open');
+}
+function closeAdminLogin(e){
+  // ปิดเฉพาะเมื่อคลิก overlay ด้านนอก หรือเรียกโดยตรง
+  if(e && e.target !== el('adminOverlay')) return;
+  el('adminOverlay').classList.remove('open');
+}
+function pinPress(d){
+  if(_pinBuf.length >= 4) return;
+  _pinBuf += d;
+  renderPinDots();
+  if(_pinBuf.length === 4) setTimeout(tryAdminLogin, 150);
+}
+function pinClear(){
+  _pinBuf = _pinBuf.slice(0,-1);
+  renderPinDots();
+}
+function renderPinDots(){
+  document.querySelectorAll('.pin-dot').forEach((dot,i)=>{
+    dot.classList.toggle('filled', i < _pinBuf.length);
+  });
+}
+function tryAdminLogin(){
+  if(_pinBuf === ADMIN_PIN){
+    isAdmin = true;
+    closeAdminLogin();
+    updateAdminUI();
+    el('pm25Status').textContent='✅ เข้าสู่ระบบ Admin แล้ว';
+    setTimeout(()=>{ if(el('pm25Status').textContent.includes('Admin')) el('pm25Status').textContent=''; },2000);
+  } else {
+    el('pinError').textContent = '❌ PIN ไม่ถูกต้อง';
+    _pinBuf = '';
+    renderPinDots();
+  }
+}
+function adminLogout(){
+  isAdmin = false;
+  // ถ้า tool ปัจจุบันเป็น placement tool → กลับไป pan
+  if(currentTool !== 'pan') setTool('pan');
+  updateAdminUI();
+}
+
+// ═══════════════════════════════════════════════════════
+//  COUNTDOWN
+// ═══════════════════════════════════════════════════════
+function startCountdown(){
+  if(cTimer)clearInterval(cTimer);
+  cTimer=setInterval(()=>{
+    if(simMode){el('countdown').textContent='SIM MODE';return;}
+    const s=Math.max(0,Math.floor((nextRefresh-Date.now())/1000));
+    const m=Math.floor(s/60),sec=(s%60).toString().padStart(2,'0');
+    el('countdown').textContent=s>0?`รีเฟรชใน ${m}:${sec}`:'กำลังอัปเดต...';
+    if(s<=0)fetchAll();
+  },1000);
+}
+
+// ═══════════════════════════════════════════════════════
+//  LAYER TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleLayer(ids,cb){
+  ids.forEach(id=>{ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',cb.checked?'visible':'none'); });
+}
+
+// ═══════════════════════════════════════════════════════
+//  TAB SWITCH
+// ═══════════════════════════════════════════════════════
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const tabs=['monitor','plan','layers'];
+    t.classList.toggle('active',tabs[i]===name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+  el('tab-'+name)?.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════════════════════
+function exportPlan(){
+  const data={
+    scenarioName:el('scenName').value||'ไม่ระบุ',
+    date:el('scenDate').value,
+    notes:el('scenNote').value,
+    wind:{direction:simWindDeg,speedKmh:simWindKmh,humidity:simHumid},
+    fireSpreadDirection:spreadDir(simWindDeg),
+    hotspots:hsFeatures.length,
+    placedItems:placedItems.map(({type,lon,lat,frp,name})=>({type,lon,lat,frp,name})),
+    exported:new Date().toISOString()
+  };
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`fire_plan_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function exportPDF(){
+  const name   = el('scenName').value||'แผนปฏิบัติการ';
+  const notes  = el('scenNote').value||'—';
+  const now    = new Date();
+  const dateStr= el('scenDate').value||now.toLocaleString('th-TH');
+  // Timestamp for filename: YYYYMMDD_HHMM
+  const pad2   = n=>String(n).padStart(2,'0');
+  const ts     = `${now.getFullYear()}${pad2(now.getMonth()+1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+  const pdfTitle= `${name}_${ts}`;
+  const sd     = spreadDir(simWindDeg);
+  const mapImg = map.getCanvas().toDataURL('image/jpeg',0.85);
+  const typeLabel={hotspot:'🔥 จุดความร้อน',command:'🏕 จุดบัญชาการ',team:'👥 ทีมดับไฟ',water:'💧 แหล่งน้ำ',watch:'👁 จุดเฝ้าระวัง'};
+
+  // Route summary
+  let routeHTML='<p style="color:#6b7280">ยังไม่ได้คำนวณเส้นทาง</p>';
+  const tbody=el('routeRows');
+  if(tbody&&tbody.innerHTML.trim()){
+    routeHTML=`<table style="width:100%;border-collapse:collapse;font-size:12px">
+      <tr style="background:#fef3c7"><th style="padding:5px 8px;border:1px solid #d97706;text-align:left">จุด</th>
+      <th style="padding:5px 8px;border:1px solid #d97706">ระยะทาง</th>
+      <th style="padding:5px 8px;border:1px solid #d97706">เวลา</th></tr>
+      ${Array.from(tbody.querySelectorAll('tr')).map(r=>`<tr>${Array.from(r.querySelectorAll('td')).map(td=>`<td style="padding:5px 8px;border:1px solid #e5e7eb;text-align:center">${td.innerText}</td>`).join('')}</tr>`).join('')}
+    </table>`;
+  }
+
+  // Alerts summary
+  let alertHTML='<p style="color:#6b7280">ไม่มีการแจ้งเตือน</p>';
+  if(activeAlerts.length){
+    alertHTML=activeAlerts.map(a=>`<div style="background:#fef2f2;border-left:4px solid #dc2626;padding:6px 10px;margin-bottom:6px;font-size:12px">
+      ⚠️ <b>${a.area.name}</b> — ห่างจุดความร้อน <b>${a.dist} km</b></div>`).join('');
+  }
+
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+  <title>${pdfTitle}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Sarabun','Noto Sans Thai',sans-serif;font-size:13px;color:#1f2937;background:#fff;padding:24px 32px}
+    h1{font-size:20px;color:#b91c1c;border-bottom:2px solid #b91c1c;padding-bottom:6px;margin-bottom:14px}
+    h2{font-size:14px;color:#374151;background:#f3f4f6;padding:5px 10px;margin:16px 0 8px;border-left:4px solid #f97316}
+    table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}
+    th{background:#fef3c7;padding:5px 8px;border:1px solid #d97706;font-weight:600;text-align:left}
+    td{padding:5px 8px;border:1px solid #e5e7eb;vertical-align:top}
+    .badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600}
+    .footer{margin-top:20px;padding-top:10px;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;text-align:center}
+    .map-img{width:100%;max-height:300px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;margin-bottom:4px}
+    .note-box{background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:10px;font-size:12px;white-space:pre-wrap;line-height:1.6}
+    @media print{body{padding:12px 16px}h1{font-size:17px}}
+  </style></head><body>
+  <h1>🔥 รายงานแผนรับมือไฟป่า — ${name}</h1>
+  <table style="font-size:12px;margin-bottom:16px">
+    <tr><td style="width:120px;color:#6b7280;border:none">ชื่อแผน</td><td style="border:none;font-weight:600">${name}</td>
+        <td style="width:120px;color:#6b7280;border:none">วันที่</td><td style="border:none">${dateStr}</td></tr>
+    <tr><td style="color:#6b7280;border:none">โหมด</td><td style="border:none">${simMode?'🧪 จำลอง':'🟢 ข้อมูลจริง'}</td>
+        <td style="color:#6b7280;border:none">จุดความร้อน</td><td style="border:none;font-weight:600;color:#dc2626">${hsFeatures.length} จุด</td></tr>
+  </table>
+
+  <h2>📸 ภาพแผนที่</h2>
+  <img src="${mapImg}" class="map-img" alt="map">
+
+  <h2>🌬 สภาพอากาศ / ความเสี่ยงไฟ</h2>
+  <table><tr>
+    <th>ทิศทางลม</th><th>ความเร็วลม</th><th>กระโชก</th><th>ความชื้น</th><th>ทิศทางไฟลาม</th>
+  </tr><tr>
+    <td>${compassEN(simWindDeg)} ${simWindDeg}°</td>
+    <td>${simWindKmh} km/h</td>
+    <td>${(simWindKmh*1.4).toFixed(0)} km/h</td>
+    <td>${simHumid}%</td>
+    <td><b>${compassTH(sd)} (${sd}°)</b></td>
+  </tr></table>
+
+  <h2>📌 รายการที่วางแผนไว้ (${placedItems.length} รายการ)</h2>
+  ${placedItems.length?`<table>
+    <tr><th>ประเภท</th><th>ชื่อจุด</th><th>หัวหน้า</th><th>เบอร์ติดต่อ</th><th>ละติจูด</th><th>ลองจิจูด</th></tr>
+    ${placedItems.map(i=>`<tr>
+      <td>${typeLabel[i.type]||i.type}</td>
+      <td>${i.name}</td>
+      <td>${i.supervisor||'—'}</td>
+      <td>${i.phone?`<a href="tel:${i.phone}">${i.phone}</a>`:'—'}</td>
+      <td>${(+i.lat).toFixed(5)}</td>
+      <td>${(+i.lon).toFixed(5)}</td>
+    </tr>`).join('')}
+  </table>`:'<p style="color:#6b7280">ไม่มีรายการ</p>'}
+
+  <h2>🚒 เส้นทางเข้าดับไฟ</h2>
+  ${routeHTML}
+
+  <h2>⚠️ การแจ้งเตือนพื้นที่เสี่ยง</h2>
+  ${alertHTML}
+
+  <h2>📝 แผนปฏิบัติการ / หมายเหตุ</h2>
+  <div class="note-box">${notes}</div>
+
+  <div class="footer">พิมพ์โดย Kanchanaburi Fire Dashboard · ${dateStr} · กด Ctrl+P → บันทึกเป็น PDF</div>
+  <script>setTimeout(()=>window.print(),400);<\/script>
+  </body></html>`);
+  win.document.close();
+}
+
+// ═══════════════════════════════════════════════════════
+//  GISTDA TILE TOGGLE
+// ═══════════════════════════════════════════════════════
+function toggleGistdaTile(on){
+  map.setLayoutProperty('gistda-landuse','visibility', on ? 'visible' : 'none');
+  const row = el('gistdaTileOpRow');
+  if(row) row.style.display = on ? '' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  GISTDA CROP API (ต้องการ API Key)
+// ═══════════════════════════════════════════════════════
+// Kanchanaburi province boundary (simplified polygon)
+const KAN_BOUNDARY = {
+  type:'Feature', properties:{},
+  geometry:{type:'Polygon', coordinates:[[
+    [98.00,13.50],[98.00,15.75],[100.60,15.75],[100.60,13.50],[98.00,13.50]
+  ]]}
+};
+
+const GISTDA_CROP_ENDPOINTS = {
+  sugarcane: 'agriculture/sugarcane-weekly-40m',
+  rice:      'agriculture/rice-weekly-30m',
+  maize:     'agriculture/corn-weekly-30m',
+  cassava:   'agriculture/cassava-weekly-30m',
+};
+
+async function fetchGistdaCrops(){
+  const apiKey = GISTDA_KEY || (el('gistdaApiKey')?.value||'').trim();
+  if(!apiKey){ el('agriStatus').textContent='⚠️ ไม่พบ GISTDA API Key'; return; }
+  el('agriStatus').textContent='🛰 กำลังดึงข้อมูลดาวเทียม GISTDA…';
+
+  const BASE = 'https://api-gateway.gistda.or.th/api/2.0/resources/gi-service/v2.2/';
+  const areaParam = encodeURIComponent(JSON.stringify(KAN_BOUNDARY));
+  const allFeatures = [];
+  const counts = {};
+
+  for(const [crop, endpoint] of Object.entries(GISTDA_CROP_ENDPOINTS)){
+    try{
+      el('agriStatus').textContent=`🛰 กำลังดึง ${CROP_META[crop]?.label||crop}…`;
+      const url = `${BASE}${endpoint}?api_key=${encodeURIComponent(apiKey)}&area=${areaParam}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(()=>ctrl.abort(), 30000);
+      const r = await fetch(url, {signal:ctrl.signal});
+      clearTimeout(t);
+      if(!r.ok){ console.warn(`[GISTDA] ${crop}: HTTP ${r.status}`); continue; }
+      const data = await r.json();
+
+      // GISTDA API returns GeoJSON or array of features
+      const features = data.features || data.data || [];
+      let cnt = 0;
+      for(const f of features){
+        if(!f.geometry) continue;
+        f.properties = f.properties || {};
+        f.properties.crop = crop;
+        f.properties.cropLabel = CROP_META[crop]?.label || crop;
+        allFeatures.push(f);
+        cnt++;
+      }
+      counts[crop] = cnt;
+    }catch(e){
+      console.warn(`[GISTDA] ${crop} error:`, e.message);
+      counts[crop] = 0;
+    }
+  }
+
+  if(allFeatures.length === 0){
+    el('agriStatus').textContent='⚠️ ไม่ได้รับข้อมูล — ตรวจสอบ API Key หรือลองใช้ 📂 โหลดไฟล์ แทน';
+    return;
+  }
+
+  const geojson = {type:'FeatureCollection', features:allFeatures};
+  processAgriGeoJSON(geojson);
+  const parts = Object.entries(counts).filter(([,v])=>v>0).map(([k,v])=>`${CROP_META[k]?.label||k} ${v}`);
+  el('agriStatus').textContent=`✅ GISTDA: ${parts.join(' · ')} แปลง`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  AGRICULTURAL LAND USE
+// ═══════════════════════════════════════════════════════
+let agriLoaded = false;
+let _agriGeoJSONCache = null;
+
+const CROP_META = {
+  sugarcane: { label:'อ้อย', src:'agri-sugarcane', chk:'lAgriSugarcane' },
+  rice:      { label:'ข้าว', src:'agri-rice',      chk:'lAgriRice'      },
+  maize:     { label:'ข้าวโพด', src:'agri-maize',  chk:'lAgriMaize'     },
+  cassava:   { label:'มันสำปะหลัง', src:'agri-cassava', chk:'lAgriCassava' },
+  farmland:  { label:'เกษตรทั่วไป', src:'agri-farmland', chk:'lAgriFarmland' },
+};
+
+async function loadAgriAuto(){
+  try{
+    const r = await fetch('./kanchanaburi_agri.geojson');
+    if(r.ok){
+      const geojson = await r.json();
+      processAgriGeoJSON(geojson);
+      el('agriStatus').textContent = `📂 โหลดจากไฟล์ — ${geojson.features?.length||0} แปลง`;
+      return;
+    }
+  }catch(e){ /* fallback */ }
+  // fallback localStorage
+  try{
+    const raw = localStorage.getItem('kan_agri_geojson');
+    const ts  = localStorage.getItem('kan_agri_ts');
+    if(!raw) return;
+    const geojson = JSON.parse(raw);
+    processAgriGeoJSON(geojson);
+    const date = ts ? new Date(+ts).toLocaleDateString('th-TH') : '?';
+    el('agriStatus').textContent = `💾 cache (${date}) — ${geojson.features?.length||0} แปลง`;
+  }catch(e){ console.warn('[AGRI] cache error:', e); }
+}
+
+async function fetchAgri(force=false){
+  if(agriLoaded && !force) return;
+  const btn = el('agriLoadBtn');
+  const status = el('agriStatus');
+  if(btn){ btn.disabled=true; btn.textContent='⏳ กำลังโหลด…'; }
+  status.textContent = 'กำลังโหลดจาก Overpass API…';
+
+  const QUERY = `[out:json][timeout:120];
+area["name"="จังหวัดกาญจนบุรี"]["admin_level"="4"]->.a;
+(
+  way["landuse"="farmland"](area.a);
+  way["landuse"="orchard"](area.a);
+  relation["landuse"="farmland"](area.a);
+);
+out geom qt;`;
+
+  const MIRRORS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ];
+
+  let data = null;
+  for(const mirror of MIRRORS){
+    try{
+      const ctrl = new AbortController();
+      const t = setTimeout(()=>ctrl.abort(), 25000);
+      const r = await fetch(mirror, {
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'data='+encodeURIComponent(QUERY),
+        signal:ctrl.signal
+      });
+      clearTimeout(t);
+      if(!r.ok) continue;
+      data = await r.json();
+      break;
+    }catch(e){ status.textContent = `ลอง mirror ถัดไป…`; }
+  }
+
+  if(btn){ btn.disabled=false; btn.textContent='🌐 โหลดออนไลน์'; }
+  if(!data){ status.textContent = '⚠️ โหลดไม่สำเร็จ — ลองใช้ 📂 โหลดไฟล์ แทน'; return; }
+
+  // Convert Overpass ways → GeoJSON
+  const features = [];
+  for(const el2 of data.elements||[]){
+    if(el2.type!=='way' || !el2.geometry) continue;
+    const coords = el2.geometry.map(p=>[p.lon,p.lat]);
+    if(coords.length < 4) continue;
+    // close ring
+    if(coords[0][0]!==coords[coords.length-1][0]) coords.push(coords[0]);
+    const tags = el2.tags||{};
+    const crop = (tags.crop||'').toLowerCase();
+    const name = tags['name:th']||tags.name||'';
+    // approximate area in rai (1 rai = 1600 m²)
+    const areaM2 = approxPolyArea(coords);
+    features.push({
+      type:'Feature',
+      geometry:{type:'Polygon', coordinates:[coords]},
+      properties:{ crop, name, landuse:tags.landuse||'', areaRai:(areaM2/1600).toFixed(1), cropLabel: CROP_META[crop]?.label||'เกษตรทั่วไป' }
+    });
+  }
+  const geojson = {type:'FeatureCollection', features};
+  processAgriGeoJSON(geojson);
+  status.textContent = `✅ โหลดสำเร็จ — ${features.length} แปลง`;
+}
+
+function approxPolyArea(coords){
+  // Shoelace formula → approximate m² (degree → ~111km)
+  const DEG = 111320;
+  let area = 0;
+  for(let i=0,j=coords.length-1; i<coords.length; j=i++){
+    area += (coords[j][0]+coords[i][0]) * (coords[j][1]-coords[i][1]);
+  }
+  return Math.abs(area/2) * DEG * DEG * Math.cos((coords[0][1]||14)*Math.PI/180);
+}
+
+function processAgriGeoJSON(geojson){
+  const buckets = { sugarcane:[], rice:[], maize:[], cassava:[], farmland:[] };
+  const CROP_MAP = {
+    sugarcane:['sugarcane','อ้อย'],
+    rice:['rice','paddy','ข้าว'],
+    maize:['maize','corn','ข้าวโพด'],
+    cassava:['cassava','tapioca','มันสำปะหลัง'],
+  };
+
+  for(const f of geojson.features||[]){
+    const crop = (f.properties?.crop||'').toLowerCase();
+    const name = (f.properties?.name||'').toLowerCase();
+    let matched = false;
+    for(const [key, aliases] of Object.entries(CROP_MAP)){
+      if(aliases.some(a=>crop.includes(a)||name.includes(a))){
+        f.properties.cropLabel = CROP_META[key].label;
+        buckets[key].push(f);
+        matched = true;
+        break;
+      }
+    }
+    if(!matched){ f.properties.cropLabel='เกษตรทั่วไป'; buckets.farmland.push(f); }
+  }
+
+  const toFC = arr => ({type:'FeatureCollection', features:arr});
+  for(const [key, meta] of Object.entries(CROP_META)){
+    map.getSource(meta.src)?.setData(toFC(buckets[key]||[]));
+  }
+
+  agriLoaded = true;
+  _agriGeoJSONCache = geojson;
+  // บันทึก localStorage
+  try{
+    localStorage.setItem('kan_agri_geojson', JSON.stringify(geojson));
+    localStorage.setItem('kan_agri_ts', Date.now());
+  }catch(e){ console.warn('[AGRI] localStorage:', e); }
+
+  // แสดงปุ่มบันทึก + เปิด layer + tick checkboxes
+  const saveBtn = document.getElementById('agriSaveBtn');
+  if(saveBtn) saveBtn.style.display='';
+  for(const [key, meta] of Object.entries(CROP_META)){
+    const cnt = buckets[key]?.length||0;
+    if(cnt===0) continue;
+    ['fill','line','dot'].forEach(t=>{
+      const id=`agri-${key}-${t}`;
+      if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible');
+    });
+    const chk = document.getElementById(meta.chk);
+    if(chk) chk.checked=true;
+  }
+
+  // สถิติ
+  const parts = [];
+  if(buckets.sugarcane.length) parts.push(`อ้อย ${buckets.sugarcane.length}`);
+  if(buckets.rice.length)      parts.push(`ข้าว ${buckets.rice.length}`);
+  if(buckets.maize.length)     parts.push(`ข้าวโพด ${buckets.maize.length}`);
+  if(buckets.cassava.length)   parts.push(`มัน ${buckets.cassava.length}`);
+  if(buckets.farmland.length)  parts.push(`ทั่วไป ${buckets.farmland.length}`);
+  el('agriStatus').textContent = parts.join(' · ') + ' แปลง';
+}
+
+function loadAgriFromFile(input){
+  const file = input.files[0]; if(!file) return;
+  el('agriStatus').textContent = `กำลังอ่าน ${file.name}…`;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{ processAgriGeoJSON(JSON.parse(e.target.result)); }
+    catch(err){ el('agriStatus').textContent = `⚠️ ${err.message}`; }
+    input.value='';
+  };
+  reader.readAsText(file);
+}
+
+// ─── Hotspot file upload / save ──────────────────────────
+function parseTamfireCSV(text){
+  const lines = text.trim().split('\n');
+  const header = lines[0].split(',').map(h=>h.trim());
+  const idx = k => header.indexOf(k);
+  const iLon=idx('lon'), iLat=idx('lat'), iFrp=idx('frp'),
+        iTime=idx('acq_localtime'), iDate=idx('acq_localdate'),
+        iSat=idx('satellite'), iSrc=idx('src'), iConf=idx('conf_viirs'),
+        iDay=idx('daynight'), iBr1=idx('bright1');
+
+  const features=[];
+  for(let i=1;i<lines.length;i++){
+    const c=lines[i].split(',');
+    if(c.length<3) continue;
+    const lon=+c[iLon], lat=+c[iLat];
+    if(isNaN(lon)||isNaN(lat)) continue;
+    features.push({
+      type:'Feature',
+      geometry:{type:'Point',coordinates:[lon,lat]},
+      properties:{
+        src:       c[iSrc]||'',
+        satellite: c[iSat]||'',
+        frp:       isFin(+c[iFrp]) ? +c[iFrp] : null,
+        bright1:   isFin(+c[iBr1]) ? +c[iBr1] : null,
+        conf_viirs:c[iConf]||'',
+        daynight:  c[iDay]||'',
+        acq_localtime: c[iTime]||'',
+        acq_localdate: c[iDate]||'',
+        _uploaded: true
+      }
+    });
+  }
+  return features;
+}
+function isFin(v){ return isFinite(v)&&!isNaN(v); }
+
+function loadHotspotFile(input){
+  const file = input.files[0];
+  if(!file) return;
+  el('hsUploadStatus').textContent='⏳ กำลังอ่านไฟล์…';
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      let features=[];
+      if(file.name.endsWith('.csv')){
+        features = parseTamfireCSV(e.target.result);
+      } else {
+        const geojson = JSON.parse(e.target.result);
+        features = geojson.features || (geojson.type==='Feature'?[geojson]:[]);
+        features.forEach(f=>{ if(!f.properties) f.properties={}; f.properties._uploaded=true; });
+      }
+      if(!features.length){ el('hsUploadStatus').textContent='⚠️ ไม่พบข้อมูลในไฟล์'; return; }
+
+      // filter เฉพาะในพื้นที่กาญจนบุรี (optional แต่ช่วยลด noise)
+      const [minLon,minLat,maxLon,maxLat]=KAN_BBOX;
+      const inArea = features.filter(f=>{
+        const [lo,la]=f.geometry.coordinates;
+        return lo>=minLon&&lo<=maxLon&&la>=minLat&&la<=maxLat;
+      });
+      const filtered = inArea.length>0 ? inArea : features; // ถ้า filter แล้วหมด ใช้ทั้งหมด
+
+      const manual = hsFeatures.filter(f=>f.properties?.manual);
+      hsFeatures   = [...manual, ...filtered];
+      pushHotspotData();
+      updateHotspotList(hsFeatures);
+      el('hsCount').textContent = hsFeatures.length;
+      const note = inArea.length<features.length ? ` (กรองเฉพาะกาญจนบุรี ${filtered.length}/${features.length})` : '';
+      el('hsUploadStatus').textContent = `✅ ${filtered.length} จุด${note}`;
+      el('hsSaveBtn').style.display = '';
+    }catch(err){
+      el('hsUploadStatus').textContent = '⚠️ ไฟล์ไม่ถูกต้อง';
+      console.error('[HS-upload]', err);
+    }
+    input.value='';
+  };
+  reader.readAsText(file);
+}
+
+function saveHotspotFile(){
+  if(!hsFeatures.length){ alert('ยังไม่มีข้อมูล Hotspot'); return; }
+  const geojson = {type:'FeatureCollection', features: hsFeatures};
+  const blob = new Blob([JSON.stringify(geojson,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  const ts = new Date().toISOString().slice(0,10);
+  a.href = URL.createObjectURL(blob);
+  a.download = `kanchanaburi_hotspot_${ts}.geojson`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function saveAgriFile(){
+  if(!_agriGeoJSONCache){ alert('ยังไม่มีข้อมูลพื้นที่เกษตร'); return; }
+  const blob = new Blob([JSON.stringify(_agriGeoJSONCache,null,2)],{type:'application/json'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='kanchanaburi_agri.geojson'; a.click(); URL.revokeObjectURL(a.href);
+  el('agriStatus').textContent='✅ บันทึกแล้ว — วางในโฟลเดอร์เดียวกับ dashboard';
+}
+
+function clearAgriCache(){
+  localStorage.removeItem('kan_agri_geojson');
+  localStorage.removeItem('kan_agri_ts');
+  _agriGeoJSONCache = null; agriLoaded = false;
+  for(const meta of Object.values(CROP_META))
+    map.getSource(meta.src)?.setData(emptyFC());
+  el('agriStatus').textContent = 'ล้างข้อมูลแล้ว';
+  const saveBtn = document.getElementById('agriSaveBtn');
+  if(saveBtn) saveBtn.style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+function emptyFC(){return{type:'FeatureCollection',features:[]};}
+function frpExpr(){
+  return['interpolate',['linear'],['coalesce',['get','frp'],1],1,'#fbbf24',30,'#f97316',80,'#ef4444',150,'#dc2626'];
+}
+
+// Dynamic popup HTML from current placedItems data
+function getItemPopupHTML(item){
+  const emo={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
+  let h=`<strong>${emo[item.type]||'📍'} ${escHtml(item.name)}</strong><br>
+    <span style="font-size:10px;color:#94a3b8">${(+item.lat).toFixed(5)}°N ${(+item.lon).toFixed(5)}°E</span><br>`;
+  if(item.frp) h+=`FRP: <b>${item.frp} MW</b><br>`;
+  if(item.src) h+=`แหล่ง: <b>${item.src}</b><br>`;
+  if(item.supervisor||item.phone){
+    if(item.supervisor) h+=`👤 <b>${escHtml(item.supervisor)}</b>`;
+    if(item.phone) h+=` · <a href="tel:${escHtml(item.phone)}" style="color:#60a5fa">📞 ${escHtml(item.phone)}</a>`;
+    h+='<br>';
+  }
+  if(item.type==='watch') h+=`<span style="color:#f59e0b;font-size:10px">⭕ รัศมีเฝ้าระวัง 5 km${item.lineToken?' · LINE พร้อม ✅':''}</span><br>`;
+  if(simMode||isAdmin){
+    h+=`<button onclick="togglePD('${item.id}');switchTab('plan')" style="margin-top:4px;background:#1c1200;border:1px solid #78350f;color:#fbbf24;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px;margin-right:4px">✏️ แก้ไข</button>`;
+    h+=`<button onclick="removePlaced('${item.id}')" style="background:#7f1d1d;border:none;color:#fca5a5;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px">ลบ</button>`;
+  }
+  return h;
+}
+
+// Draw a GeoJSON circle (watch zone, radius km) on the map
+function geoCircle(lon,lat,radiusKm,steps=64){
+  const coords=[];
+  for(let i=0;i<=steps;i++){
+    const a=(i/steps)*2*Math.PI;
+    const dLat=(radiusKm/111)*Math.cos(a);
+    const dLon=(radiusKm/(111*Math.cos(lat*Math.PI/180)))*Math.sin(a);
+    coords.push([lon+dLon,lat+dLat]);
+  }
+  return{type:'Feature',geometry:{type:'Polygon',coordinates:[coords]},properties:{}};
+}
+
+function drawWatchCircle(lon,lat,id){
+  const sid='watch-src-'+id, lid='watch-fill-'+id, lid2='watch-line-'+id;
+  map.addSource(sid,{type:'geojson',data:geoCircle(lon,lat,5)});
+  map.addLayer({id:lid,type:'fill',source:sid,
+    paint:{'fill-color':'#f59e0b','fill-opacity':0.07}});
+  map.addLayer({id:lid2,type:'line',source:sid,
+    paint:{'line-color':'#f59e0b','line-width':1.5,'line-opacity':0.6,'line-dasharray':[4,3]}});
+  return{lid:lid2,sid,lids:[lid,lid2]};
+}
+
+// Override removePlaced to also clean watch circle layers
+const _origRemovePlaced_base=null; // handled inline above
+
+// Init sliders display
+el('sWindDirVal').textContent=`${simWindDeg}° ${compassEN(simWindDeg)}`;
+el('sWindSpdVal').textContent=`${simWindKmh} km/h`;
+el('sHumidVal').textContent  =`${simHumid} %`;
+// ═══════════════════════════════════════════════════════
+//  PANEL EXPAND / COLLAPSE
+// ═══════════════════════════════════════════════════════
+function togglePanelExpand(){
+  const p = el('mainPanel');
+  if(p.classList.contains('hidden')) return; // ถ้าซ่อนอยู่ ให้เปิดก่อน
+  const btn = el('panelExpandBtn');
+  const expanded = p.classList.toggle('expanded');
+  btn.textContent = expanded ? '▶' : '◀';
+  btn.title = expanded ? 'ย่อแผงข้อมูล' : 'ขยายแผงข้อมูล';
+  setTimeout(()=> map.resize(), 260);
+}
+
+function togglePanelHide(){
+  const p   = el('mainPanel');
+  const fab = el('panelShowBtn');
+  const hidden = p.classList.toggle('hidden');
+  fab.style.display = hidden ? 'flex' : 'none';
+  setTimeout(()=> map.resize(), 260);
+}
+
+startCountdown();
+updateAdminUI();  // ตั้งค่า admin UI เริ่มต้น
+
+// ═══════════════════════════════════════════════════════
+//  PHASE 2 — PM2.5 (Air4Thai / กรมควบคุมมลพิษ)
+// ═══════════════════════════════════════════════════════
+let pm25Stations = [];
+
+function pm25Color(aqi) {
+  const v=+aqi;
+  if(isNaN(v)||v<0) return '#64748b';
+  if(v<=25)  return '#00e400';
+  if(v<=50)  return '#92d050';
+  if(v<=100) return '#ffd700';
+  if(v<=200) return '#ff7e00';
+  return '#ff0000';
+}
+function pm25Label(aqi) {
+  const v=+aqi;
+  if(isNaN(v)||v<0) return 'ไม่มีข้อมูล';
+  if(v<=25)  return '🟢 ดีมาก';
+  if(v<=50)  return '🟡 ดี';
+  if(v<=100) return '🟠 ปานกลาง';
+  if(v<=200) return '🔴 มีผลต่อสุขภาพ';
+  return '🟣 อันตราย';
+}
+
+// WAQI token — 'demo' ใช้ได้แต่โดน rate limit; รับ token ฟรีที่ https://aqicn.org/data-platform/token/
+const WAQI_TOKEN = LOCAL_KEYS.WAQI_TOKEN || 'demo';
+
+async function fetchPM25() {
+  try{
+    el('pm25Status').textContent='กำลังโหลด PM2.5...';
+    const latlng=`${KAN_BBOX[1]},${KAN_BBOX[0]},${KAN_BBOX[3]},${KAN_BBOX[2]}`;
+    let stations=[];
+
+    // 1) WAQI bounds — ครอบคลุมกาญจนบุรี+ตะวันตก (satellite+citizen+ground)
+    try{
+      const wj=await(await fetch(
+        `https://api.waqi.info/map/bounds/?latlng=${latlng}&token=${WAQI_TOKEN}`
+      )).json();
+      if(wj.status==='ok'){
+        const ws=(wj.data||[]).filter(s=>!isNaN(+s.aqi)&&+s.aqi>0).map(s=>({
+          nameTH:s.station?.name||`WAQI #${s.uid}`,
+          stationID:`waqi_${s.uid}`,
+          lat:String(s.lat), long:String(s.lon),
+          AQILast:{PM25:{aqi:+(s.aqi)||0, value:+(s.aqi)||0}},
+          _src:'waqi'
+        }));
+        stations=[...stations,...ws];
+      }
+    }catch(e){console.warn('[PM2.5] WAQI failed:',e);}
+
+    // 2) AirGradient ONE — open-source sensors (no API key needed)
+    // เพิ่มเครื่องจริงได้ที่ airgradient.com แล้วข้อมูลจะปรากฎที่นี่อัตโนมัติ
+    try{
+      const bbox=`${KAN_BBOX[1]},${KAN_BBOX[0]},${KAN_BBOX[3]},${KAN_BBOX[2]}`;
+      const agj=await(await fetch(
+        `https://api.airgradient.com/public/api/v1/world/locations/measures/current?bbox=${bbox}`
+      )).json();
+      const ags=(Array.isArray(agj)?agj:[]).filter(s=>s.pm02!=null&&+s.latitude&&+s.longitude).map(s=>({
+        nameTH:s.locationName||`AirGradient #${s.locationId}`,
+        stationID:`ag_${s.locationId}`,
+        lat:String(s.latitude), long:String(s.longitude),
+        AQILast:{PM25:{aqi:+(s.pm02)||0, value:+(s.pm02)||0}},
+        _src:'airgradient'
+      }));
+      ags.forEach(s=>{
+        const dup=stations.some(e=>Math.abs(+e.lat-+s.lat)<0.05&&Math.abs(+e.long-+s.long)<0.05);
+        if(!dup) stations.push(s);
+      });
+      if(ags.length) console.log('[PM2.5] AirGradient:',ags.length,'stations');
+    }catch(e){console.warn('[PM2.5] AirGradient failed:',e);}
+
+    // 3) Air4Thai (PCD) — สถานีภาคพื้นดิน ถ้ามีในพื้นที่
+    try{
+      const aj=await(await fetch('https://air4thai.pcd.go.th/services/getNewAQI_JSON.php')).json();
+      const all=aj.stations||[];
+      const air=all.filter(s=>{
+        const lat=+s.lat, lon=+s.long;
+        return lat>=12.0&&lat<=17.5&&lon>=97.0&&lon<=102.0&&s.AQILast?.PM25?.value;
+      }).map(s=>({...s,_src:'air4thai'}));
+      // merge — เอา Air4Thai ที่ไม่ซ้ำ (ห่างกัน>0.05°)
+      air.forEach(s=>{
+        const dup=stations.some(e=>Math.abs(+e.lat-+s.lat)<0.05&&Math.abs(+e.long-+s.long)<0.05);
+        if(!dup) stations.push(s);
+      });
+    }catch(e){console.warn('[PM2.5] Air4Thai failed:',e);}
+
+    pm25Stations=stations;
+    el('pm25Status').textContent=`${pm25Stations.length} สถานี · ${new Date().toLocaleTimeString('th-TH')}`;
+    renderPM25List();
+    renderPM25Layer();
+    if(hsFeatures.length) checkAlerts();
+  }catch(e){
+    console.error('[PM2.5]',e);
+    el('pm25Status').textContent='⚠️ โหลด PM2.5 ไม่สำเร็จ';
+  }
+}
+
+function renderPM25List(){
+  const list=el('pm25List');
+  const valid=pm25Stations.filter(s=>s.AQILast?.PM25?.value);
+  if(!valid.length){list.innerHTML='<div style="font-size:11px;color:#475569">ไม่พบสถานีในพื้นที่</div>';return;}
+  const sorted=[...valid].sort((a,b)=>(+(b.AQILast.PM25.value||0))-(+(a.AQILast.PM25.value||0)));
+  list.innerHTML=sorted.slice(0,12).map(s=>{
+    const aqi=+(s.AQILast?.PM25?.aqi||0);
+    const val=s.AQILast?.PM25?.value||'—';
+    const unit=s._src==='air4thai'?' μg/m³':s._src==='airgradient'?' μg/m³':' AQI';
+    const col=pm25Color(aqi);
+    return `<div class="pm25-item" onclick="map.flyTo({center:[${+s.long},${+s.lat}],zoom:11})">
+      <div class="pm25-dot" style="background:${col}"></div>
+      <div class="pm25-name">${s.nameTH||s.stationID}</div>
+      <div class="pm25-val" style="color:${col}">${val}${unit}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderPM25Layer(){
+  if(!map.getSource('pm25')) return;
+  const features=pm25Stations
+    .filter(s=>s.AQILast?.PM25?.aqi&&+s.lat&&+s.long)
+    .map(s=>({
+      type:'Feature',
+      geometry:{type:'Point',coordinates:[+s.long,+s.lat]},
+      properties:{
+        name:s.nameTH||s.stationID,
+        aqi:+(s.AQILast.PM25.aqi||0),
+        value:+(s.AQILast.PM25.value||0),
+        color:pm25Color(+(s.AQILast.PM25.aqi||0)),
+        label:pm25Label(+(s.AQILast.PM25.aqi||0)),
+        src:s._src||'unknown'
+      }
+    }));
+  map.getSource('pm25').setData({type:'FeatureCollection',features});
+}
+
+// ═══════════════════════════════════════════════════════
+//  PHASE 2 — ALERT ENGINE (Haversine + Overpass API)
+// ═══════════════════════════════════════════════════════
+const ALERT_RADII={school:5, village:3, forest:1, fireStation:2};
+let sensitiveAreas=[];
+let activeAlerts=[];
+
+function haversineDist(lat1,lon1,lat2,lon2){
+  const R=6371;
+  const dLat=(lat2-lat1)*Math.PI/180;
+  const dLon=(lon2-lon1)*Math.PI/180;
+  const a=Math.sin(dLat/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+
+// ═══════════════════════════════════════════════════════
+//  POI — โรงเรียน / วัด / อบต (Overpass)
+// ═══════════════════════════════════════════════════════
+let poiLoaded = false;
+
+// ─── POI persistence ────────────────────────────────────
+// ลำดับการโหลดอัตโนมัติ:
+//   1. fetch('./kanchanaburi_poi.geojson')  ← ทำงานเมื่อรันผ่าน HTTP server
+//   2. localStorage cache                   ← fallback เมื่อเปิดแบบ file://
+// เมื่อโหลดสำเร็จ ปุ่ม 💾 จะแสดงให้ดาวน์โหลดไฟล์ไปวางในโฟลเดอร์เดียวกัน
+
+let _poiGeoJSONCache = null; // เก็บ GeoJSON ล่าสุดเพื่อใช้บันทึกไฟล์
+
+function savePOICache(geojson){
+  _poiGeoJSONCache = geojson;
+  try{
+    localStorage.setItem('kan_poi_geojson', JSON.stringify(geojson));
+    localStorage.setItem('kan_poi_ts', Date.now());
+  }catch(e){ console.warn('[POI] localStorage เต็ม:', e); }
+  // แสดงปุ่มบันทึกไฟล์
+  const btn = el('poiSaveBtn');
+  if(btn) btn.style.display = '';
+}
+
+async function loadPOIAuto(){
+  // 1. ลอง fetch ไฟล์จากโฟลเดอร์เดียวกัน
+  try{
+    const r = await fetch('./OSM/kanchanaburi_poi.geojson');
+    if(r.ok){
+      const geojson = await r.json();
+      processPOIGeoJSON(geojson);
+      const cnt = geojson.features?.length || 0;
+      el('poiStatus').textContent = `📂 โหลดจากไฟล์ในโฟลเดอร์ — ${cnt} จุด`;
+      console.log('[POI] loaded from ./kanchanaburi_poi.geojson');
+      return;
+    }
+  }catch(e){
+    console.log('[POI] ไม่พบไฟล์ในโฟลเดอร์ ลอง localStorage...');
+  }
+  // 2. Fallback → localStorage
+  try{
+    const raw = localStorage.getItem('kan_poi_geojson');
+    const ts  = localStorage.getItem('kan_poi_ts');
+    if(!raw) return;
+    const geojson = JSON.parse(raw);
+    processPOIGeoJSON(geojson);
+    const date = ts ? new Date(+ts).toLocaleDateString('th-TH') : '?';
+    el('poiStatus').textContent = `💾 cache (${date}) — ${geojson.features?.length||0} จุด`;
+    console.log('[POI] loaded from localStorage cache');
+  }catch(e){ console.warn('[POI] cache error:', e); }
+}
+
+function savePOIFile(){
+  if(!_poiGeoJSONCache){ alert('ยังไม่มีข้อมูล POI'); return; }
+  const blob = new Blob([JSON.stringify(_poiGeoJSONCache,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'kanchanaburi_poi.geojson';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  el('poiStatus').textContent = '✅ บันทึกแล้ว — วางไฟล์ในโฟลเดอร์เดียวกับ dashboard';
+}
+
+function clearPOICache(){
+  localStorage.removeItem('kan_poi_geojson');
+  localStorage.removeItem('kan_poi_ts');
+  _poiGeoJSONCache = null;
+  poiLoaded = false;
+  el('poiStatus').textContent = 'ล้างข้อมูลแล้ว — โหลดใหม่ได้เลย';
+  const btn = el('poiSaveBtn');
+  if(btn) btn.style.display = 'none';
+  ['poi-school','poi-temple','poi-abt'].forEach(src=>{
+    map.getSource(src)?.setData({type:'FeatureCollection',features:[]});
+  });
+}
+
+async function fetchPOI(force=false){
+  if(poiLoaded && !force) return;
+  const btn = el('poiLoadBtn');
+  const status = el('poiStatus');
+  if(btn) btn.disabled = true;
+  status.textContent = 'กำลังโหลด...';
+
+  // ใช้ viewport ปัจจุบัน (แทน KAN_BBOX ที่ใหญ่เกิน)
+  const b = map.getBounds();
+  const s2=b.getSouth().toFixed(4), w2=b.getWest().toFixed(4);
+  const n2=b.getNorth().toFixed(4), e2=b.getEast().toFixed(4);
+  const bbox = `${s2},${w2},${n2},${e2}`;
+
+  const q = `[out:json][timeout:30][bbox:${bbox}];(
+    node["amenity"="school"];
+    way["amenity"="school"];
+    node["amenity"="place_of_worship"]["religion"="buddhist"];
+    way["amenity"="place_of_worship"]["religion"="buddhist"];
+    node["office"="government"];
+    node["amenity"="townhall"];
+    way["office"="government"];
+    way["amenity"="townhall"];
+  );out center;`;
+
+  // ลำดับการลอง: direct mirrors → CORS proxy
+  const directMirrors = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://lz4.overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ];
+
+  let j = null;
+  let lastErr = '';
+
+  // 1) ลอง direct POST ก่อน
+  for(const mirror of directMirrors){
+    try{
+      const host = new URL(mirror).hostname;
+      status.textContent = `กำลังโหลด (${host})...`;
+      const ctrl = new AbortController();
+      const tid = setTimeout(()=>ctrl.abort(), 20000);
+      const resp = await fetch(mirror, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'data=' + encodeURIComponent(q),
+        signal: ctrl.signal
+      });
+      clearTimeout(tid);
+      if(!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      j = await resp.json();
+      console.log('[POI] direct OK:', mirror);
+      break;
+    }catch(err){
+      lastErr = err.message;
+      console.warn('[POI] direct failed:', mirror, err.message);
+    }
+  }
+
+  // 2) fallback: CORS proxy (ผ่าน allorigins.win)
+  if(!j){
+    try{
+      status.textContent = 'กำลังโหลดผ่าน proxy...';
+      const target = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q);
+      const proxyUrl = 'https://api.allorigins.win/get?url=' + encodeURIComponent(target);
+      const ctrl = new AbortController();
+      const tid = setTimeout(()=>ctrl.abort(), 30000);
+      const resp = await fetch(proxyUrl, {signal: ctrl.signal});
+      clearTimeout(tid);
+      if(!resp.ok) throw new Error(`proxy HTTP ${resp.status}`);
+      const wrapper = await resp.json();
+      j = JSON.parse(wrapper.contents);
+      console.log('[POI] proxy OK, elements:', j.elements?.length);
+    }catch(err){
+      lastErr = err.message;
+      console.warn('[POI] proxy failed:', err.message);
+    }
+  }
+
+  try{
+    if(!j) throw new Error(`ทุก mirror ไม่ตอบสนอง (${lastErr})`);
+
+    const schools=[], temples=[], abts=[];
+
+    (j.elements||[]).forEach(e=>{
+      const lat = e.lat ?? e.center?.lat;
+      const lon = e.lon ?? e.center?.lon;
+      if(!lat||!lon) return;
+      const tags = e.tags||{};
+      const name = tags['name:th']||tags.name||`OSM #${e.id}`;
+      const feat = {type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},
+        properties:{name, type:'poi', subtype:'', id:e.id}};
+
+      if(tags.amenity==='school'){
+        feat.properties.subtype = 'โรงเรียน';
+        schools.push(feat);
+      } else if(tags.amenity==='place_of_worship'){
+        feat.properties.subtype = 'วัด / สำนักสงฆ์';
+        temples.push(feat);
+      } else if(tags.office==='government'||tags.amenity==='townhall'){
+        const sub = tags.name?.includes('เทศบาล')?'เทศบาล':
+                    tags.name?.includes('อำเภอ')?'ที่ว่าการอำเภอ':'อบต';
+        feat.properties.subtype = sub;
+        abts.push(feat);
+      }
+    });
+
+    const toFC = arr => ({type:'FeatureCollection',features:arr});
+    map.getSource('poi-school')?.setData(toFC(schools));
+    map.getSource('poi-temple')?.setData(toFC(temples));
+    map.getSource('poi-abt')?.setData(toFC(abts));
+
+    poiLoaded = true;
+    savePOICache({type:'FeatureCollection',features:[...schools,...temples,...abts]});
+    const total = schools.length + temples.length + abts.length;
+    status.textContent = `โรงเรียน ${schools.length} · วัด ${temples.length} · อบต/เทศบาล ${abts.length} (บันทึกแล้ว ✅)`;
+
+    // Auto-show layers
+    ['poi-school-dot','poi-school-icon','poi-school-label',
+     'poi-temple-dot','poi-temple-icon','poi-temple-label',
+     'poi-abt-dot','poi-abt-icon','poi-abt-label'].forEach(id=>{
+      if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible');
+    });
+    ['lSchool','lTemple','lAbt'].forEach(id=>{ const c=el(id); if(c) c.checked=true; });
+
+    if(btn){ btn.disabled=false; btn.textContent='🔄 รีโหลด OSM'; }
+  }catch(err){
+    console.error('[POI]',err);
+    status.textContent = `⚠️ ${err.message}`;
+    if(btn) btn.disabled=false;
+  }
+}
+
+function loadPOIFromFile(input){
+  const file = input.files[0];
+  if(!file) return;
+  const status = el('poiStatus');
+  status.textContent = `กำลังอ่าน ${file.name}...`;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const geojson = JSON.parse(e.target.result);
+      processPOIGeoJSON(geojson);
+    }catch(err){
+      status.textContent = `⚠️ ไฟล์ไม่ถูกต้อง: ${err.message}`;
+    }
+    input.value=''; // reset so same file can be reloaded
+  };
+  reader.readAsText(file);
+}
+
+function processPOIGeoJSON(geojson){
+  const status = el('poiStatus');
+  const schools=[], temples=[], abts=[];
+  const features = geojson.features || geojson.elements || [];
+
+  // รองรับทั้ง GeoJSON features และ Overpass JSON elements
+  const items = geojson.type === 'FeatureCollection' ? features :
+    (geojson.elements||[]).map(e=>({
+      type:'Feature',
+      geometry:{type:'Point',coordinates:[e.lon??e.center?.lon, e.lat??e.center?.lat]},
+      properties: e.tags||{}
+    }));
+
+  items.forEach(feat=>{
+    const p = feat.properties||{};
+    const coords = feat.geometry?.coordinates;
+    if(!coords||!coords[0]||!coords[1]) return;
+    // GeoJSON จาก Overpass Turbo ใส่ tags เป็น properties โดยตรง
+    const amenity = p.amenity||p['@amenity']||'';
+    const religion = p.religion||'';
+    const office   = p.office||'';
+    const name = p['name:th']||p.name||'ไม่ระบุชื่อ';
+
+    const f = {type:'Feature', geometry:{type:'Point',coordinates:coords},
+      properties:{name, subtype:''}};
+
+    if(amenity==='school'){
+      f.properties.subtype='โรงเรียน'; schools.push(f);
+    } else if(amenity==='place_of_worship' && religion==='buddhist'){
+      f.properties.subtype='วัด / สำนักสงฆ์'; temples.push(f);
+    } else if(office==='government'||amenity==='townhall'){
+      f.properties.subtype = name.includes('เทศบาล')?'เทศบาล':
+                             name.includes('อำเภอ')?'ที่ว่าการอำเภอ':'อบต';
+      abts.push(f);
+    }
+  });
+
+  const toFC = arr => ({type:'FeatureCollection',features:arr});
+  map.getSource('poi-school')?.setData(toFC(schools));
+  map.getSource('poi-temple')?.setData(toFC(temples));
+  map.getSource('poi-abt')?.setData(toFC(abts));
+
+  poiLoaded = true;
+  savePOICache({type:'FeatureCollection',features:[...schools,...temples,...abts]});
+  status.textContent = `✅ โรงเรียน ${schools.length} · วัด ${temples.length} · อบต/เทศบาล ${abts.length} (บันทึกแล้ว)`;
+
+  // auto-show + tick checkboxes
+  ['poi-school-dot','poi-school-icon','poi-school-label',
+   'poi-temple-dot','poi-temple-icon','poi-temple-label',
+   'poi-abt-dot','poi-abt-icon','poi-abt-label'].forEach(id=>{
+    if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible');
+  });
+  ['lSchool','lTemple','lAbt'].forEach(id=>{ const c=el(id); if(c) c.checked=true; });
+}
+
+async function fetchSensitiveAreas(force=false){
+  if(sensitiveAreas.length>0&&!force) return; // cached
+  try{
+    const bbox=`${KAN_BBOX[1]},${KAN_BBOX[0]},${KAN_BBOX[3]},${KAN_BBOX[2]}`;
+    const q=`[out:json][timeout:30];(
+      node["amenity"="school"](${bbox});
+      node["place"~"village|town|hamlet|city"](${bbox});
+      node["amenity"="fire_station"](${bbox});
+    );out;`;
+    const url=`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`;
+    const j=await(await fetch(url)).json();
+    sensitiveAreas=(j.elements||[]).map(e=>({
+      type: e.tags?.amenity==='school'?'school':
+            e.tags?.amenity==='fire_station'?'fireStation':'village',
+      name: e.tags?.['name:th']||e.tags?.name||`#${e.id}`,
+      lat:e.lat, lon:e.lon
+    }));
+    console.log('[Alerts] พื้นที่เสี่ยง:',sensitiveAreas.length,'จุด');
+    renderSensitiveLayer();
+    if(hsFeatures.length) checkAlerts();
+  }catch(e){
+    console.error('[Alerts]',e);
+  }
+}
+
+function checkAlerts(){
+  if(!sensitiveAreas.length) return;
+  const typeLabel={school:'🏫 โรงเรียน',village:'🏘 ชุมชน',forest:'🌲 ป่าอนุรักษ์',fireStation:'🚒 สถานีดับเพลิง'};
+  const candidates=[];
+  hsFeatures.forEach(hs=>{
+    const [hLon,hLat]=hs.geometry.coordinates;
+    sensitiveAreas.forEach(area=>{
+      const dist=haversineDist(hLat,hLon,area.lat,area.lon);
+      const threshold=ALERT_RADII[area.type]||3;
+      if(dist<=threshold) candidates.push({area,dist:dist.toFixed(2),hotspot:hs});
+    });
+  });
+  // Deduplicate by area (keep closest hotspot)
+  const seen=new Map();
+  candidates.forEach(c=>{
+    const key=`${c.area.type}_${c.area.name}`;
+    if(!seen.has(key)||+c.dist<+seen.get(key).dist) seen.set(key,c);
+  });
+  activeAlerts=[...seen.values()].sort((a,b)=>+a.dist-+b.dist);
+  renderAlertPanel();
+
+  // ── Watch-point specific alerts → LINE Notify ──────
+  const watches=placedItems.filter(x=>x.type==='watch');
+  watches.forEach(watch=>{
+    hsFeatures.forEach(hs=>{
+      const [hLon,hLat]=hs.geometry.coordinates;
+      const dist=haversineDist(watch.lat,watch.lon,hLat,hLon);
+      if(dist<=5){
+        const key=`${watch.id}_${hs.properties?.id||hLon.toFixed(4)+'_'+hLat.toFixed(4)}`;
+        if(!notifiedSet.has(key)){
+          notifiedSet.add(key);
+          const frp=hs.properties?.frp?` FRP ${(+hs.properties.frp).toFixed(1)} MW`:'';
+          const msg=`\n🔥 แจ้งเตือนไฟป่า!\nจุดเฝ้าระวัง: ${watch.name}`
+            +(watch.supervisor?`\nหัวหน้า: ${watch.supervisor}`:'')
+            +`\nพบจุดความร้อน ห่าง ${dist.toFixed(1)} km${frp}`
+            +`\nพิกัด: ${hLat.toFixed(4)}N ${hLon.toFixed(4)}E`
+            +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
+          if(watch.lineToken) sendLINENotify(watch.lineToken, msg);
+          // Show toast-style alert in panel
+          showWatchAlert(watch, dist.toFixed(1), frp);
+        }
+      }
+    });
+  });
+}
+
+function showWatchAlert(watch, distKm, frpStr){
+  const list=el('alertList');
+  const existing=list.querySelector('.watch-alert-'+watch.id);
+  if(existing) return; // already shown
+  const div=document.createElement('div');
+  div.className='alert-item watch-alert-'+watch.id;
+  div.style.borderLeftColor='#f59e0b';
+  div.innerHTML=`<div class="alert-type">👁 ${escHtml(watch.name)} — ไฟเข้ารัศมี!</div>
+    <div class="alert-detail">ระยะ <strong style="color:#fb923c">${distKm} km</strong>${frpStr}
+    ${watch.lineToken?'<br><span style="color:#4ade80">✅ ส่ง LINE แล้ว</span>':'<br><span style="color:#64748b">⚠️ ยังไม่มี LINE token</span>'}</div>`;
+  list.prepend(div);
+  el('alertCount').textContent=+el('alertCount').textContent+1;
+}
+
+function renderAlertPanel(){
+  el('alertCount').textContent=activeAlerts.length;
+  const list=el('alertList');
+  if(!activeAlerts.length){
+    list.innerHTML='<div class="alert-ok">✅ ไม่มีจุดความร้อนใกล้พื้นที่เสี่ยง</div>';
+    return;
+  }
+  const typeLabel={school:'🏫 โรงเรียน',village:'🏘 ชุมชน',forest:'🌲 ป่าอนุรักษ์',fireStation:'🚒 สถานีดับเพลิง'};
+  list.innerHTML=activeAlerts.slice(0,10).map(a=>`
+    <div class="alert-item" onclick="map.flyTo({center:[${a.area.lon},${a.area.lat}],zoom:12})">
+      <div class="alert-type">${typeLabel[a.area.type]||'⚠️ พื้นที่'}: ${a.area.name}</div>
+      <div class="alert-detail">จุดความร้อนห่าง <strong style="color:#fb923c">${a.dist} km</strong>
+        (เกณฑ์ ${ALERT_RADII[a.area.type]||3} km)</div>
+    </div>`).join('');
+  if(activeAlerts.length>10)
+    list.innerHTML+=`<div style="font-size:10px;color:#64748b;padding:4px 0">...และอีก ${activeAlerts.length-10} แจ้งเตือน</div>`;
+}
+
+function renderSensitiveLayer(){
+  if(!map.getSource('sensitive')) return;
+  const features=sensitiveAreas.map(a=>({
+    type:'Feature',
+    geometry:{type:'Point',coordinates:[a.lon,a.lat]},
+    properties:{type:a.type,name:a.name}
+  }));
+  map.getSource('sensitive').setData({type:'FeatureCollection',features});
+}
+
+// ═══════════════════════════════════════════════════════
+//  PHASE 2 — OSRM ROUTING
+// ═══════════════════════════════════════════════════════
+async function calcRoute(){
+  const origins=placedItems.filter(x=>x.type==='command'||x.type==='watch');
+  if(!origins.length){alert('วาง 🏕 จุดบัญชาการ หรือ 👁 จุดเฝ้าระวังก่อน');return;}
+  if(!hsFeatures.length){alert('ยังไม่มีจุดความร้อน');return;}
+
+  el('routeInfo').textContent=`กำลังคำนวณ ${origins.length} เส้นทาง...`;
+  el('routeRows').innerHTML='';
+  el('routeCard').style.display='block';
+
+  // Route each origin to its nearest hotspot (parallel)
+  const tasks=origins.map(async origin=>{
+    let nearest=null, minDist=Infinity;
+    hsFeatures.forEach(hs=>{
+      const [lon,lat]=hs.geometry.coordinates;
+      const d=haversineDist(origin.lat,origin.lon,lat,lon);
+      if(d<minDist){minDist=d;nearest=hs;}
+    });
+    if(!nearest) return null;
+    const [tLon,tLat]=nearest.geometry.coordinates;
+    try{
+      const url=`https://router.project-osrm.org/route/v1/driving/${origin.lon},${origin.lat};${tLon},${tLat}?overview=full&geometries=geojson`;
+      const j=await(await fetch(url)).json();
+      const r=j.routes?.[0]; if(!r) return null;
+      return {type:'Feature',geometry:r.geometry,properties:{
+        name:origin.name,
+        dist:(r.distance/1000).toFixed(1),
+        time:Math.round(r.duration/60),
+        originType:origin.type
+      }};
+    }catch(e){return null;}
+  });
+
+  const results=(await Promise.all(tasks)).filter(Boolean);
+  if(!results.length){el('routeInfo').textContent='⚠️ คำนวณไม่สำเร็จ — ลองใหม่';return;}
+
+  map.getSource('route').setData({type:'FeatureCollection',features:results});
+  ['route-line','route-casing'].forEach(id=>{
+    if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible');
+  });
+
+  // Summary — render per-point table
+  el('routeInfo').textContent=`คำนวณ ${results.length} เส้นทาง สำเร็จ`;
+  el('routeRows').innerHTML = results.map(r=>{
+    const icon = r.properties.originType==='watch' ? '👁' : '🏕';
+    return `<tr>
+      <td><span title="${escHtml(r.properties.name)}" class="route-name">${icon} ${escHtml(r.properties.name)}</span></td>
+      <td><span class="route-km">${r.properties.dist} km</span></td>
+      <td><span class="route-min">${r.properties.time} นาที</span></td>
+    </tr>`;
+  }).join('');
+
+  // Fit all routes
+  const coords=results.flatMap(r=>r.geometry.coordinates);
+  const lons=coords.map(c=>c[0]), lats=coords.map(c=>c[1]);
+  map.fitBounds([[Math.min(...lons)-.05,Math.min(...lats)-.05],[Math.max(...lons)+.05,Math.max(...lats)+.05]],{padding:80,duration:800});
+  switchTab('plan');
+}
+
+function clearRoute(){
+  if(map.getSource('route')) map.getSource('route').setData(emptyFC());
+  el('routeCard').style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════
+//  LINE NOTIFY
+// ═══════════════════════════════════════════════════════
+const notifiedSet=new Set(); // prevent duplicate notifications per hotspot-watch pair
+
+async function sendLINENotify(token, message){
+  if(!token||!token.trim()) return;
+  try{
+    const body=new URLSearchParams({message});
+    const r=await fetch('https://notify-api.line.me/api/notify',{
+      method:'POST',
+      headers:{'Authorization':'Bearer '+token.trim(),'Content-Type':'application/x-www-form-urlencoded'},
+      body
+    });
+    if(r.ok) console.log('[LINE] ✅ Sent');
+    else console.warn('[LINE] ❌',r.status, await r.text());
+  }catch(e){
+    console.error('[LINE]',e.message,'— อาจต้องใช้ CORS proxy หากเปิดแบบ file://');
+  }
+}
+
+// Hook alerts into hotspot updates
+const _origPushHS=pushHotspotData;
+pushHotspotData=function(){
+  _origPushHS();
+  if(sensitiveAreas.length) checkAlerts();
+};
+
+</script>
+</body>
+</html>
