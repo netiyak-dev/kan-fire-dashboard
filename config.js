@@ -5,9 +5,10 @@
  * ใส่ key จริงตามรูปแบบนี้ — dashboard จะโหลดอัตโนมัติ:
  *
  *   window.LOCAL_KEYS = {
- *     TOMORROW_KEY: '...',
- *     GISTDA_KEY:   '...',
- *     WAQI_TOKEN:   '...',
+ *     TOMORROW_KEY:    '...',
+ *     GISTDA_KEY:      '...',
+ *     WAQI_TOKEN:      '...',
+ *     GOOGLE_MAPS_KEY: '...',   // ไม่บังคับ
  *   };
  *
  * ⚠️ อย่า commit key จริงขึ้น GitHub — เก็บไว้ใน keys.local.js เท่านั้น
@@ -31,6 +32,13 @@ const CONFIG = {
   // ใช้สำหรับ: ชั้นข้อมูลพืชเกษตร (อ้อย ข้าว ข้าวโพด มันสำปะหลัง)
   // ลงทะเบียนฟรีที่: https://api-gateway.gistda.or.th/v2
   GISTDA_KEY: 'YOUR_GISTDA_KEY_HERE',
+
+  // ─── Google Maps (ไม่บังคับ) ───────────────────────────────────
+  // ใช้สำหรับ: แผนที่ฐาน Google ถนน/ดาวเทียม (ชื่อสถานที่ภาษาไทย)
+  // สมัคร: console.cloud.google.com → เปิดใช้ "Map Tiles API" → สร้าง API key
+  // ต้องผูก billing กับ Google Cloud; มี quota ฟรีรายเดือน
+  // ถ้าไม่ใส่ ตัวเลือก Google จะถูกซ่อน (ยังใช้ดาวเทียม Esri ได้ฟรี)
+  GOOGLE_MAPS_KEY: 'YOUR_GOOGLE_MAPS_KEY_HERE',
 
   // ─── พื้นที่กาญจนบุรี ──────────────────────────────────────────
   // ศูนย์กลางแผนที่

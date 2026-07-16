@@ -755,10 +755,18 @@
         <button class="btn btn-gray btn-sm" style="width:100%" onclick="fetchSensitiveAreas(true)">🔄 โหลดพื้นที่เสี่ยง (OSM)</button>
       </div>
       <div class="ps">
-        <div class="st">ความโปร่งใสแผนที่</div>
+        <div class="st">แผนที่ฐาน</div>
+        <div class="toggle-row"><input type="radio" name="basemapSel" id="bmOsm" checked onchange="switchBasemap('osm')"><label for="bmOsm">🗺 ถนน OSM (ชื่อไทย)</label></div>
+        <div class="toggle-row"><input type="radio" name="basemapSel" id="bmEsriHybrid" onchange="switchBasemap('esri-hybrid')"><label for="bmEsriHybrid">🛰 ดาวเทียม + ชื่อสถานที่</label></div>
+        <div class="toggle-row"><input type="radio" name="basemapSel" id="bmEsriSat" onchange="switchBasemap('esri-sat')"><label for="bmEsriSat">🛰 ดาวเทียมล้วน</label></div>
+        <div id="googleBmRows" style="display:none">
+          <div class="toggle-row"><input type="radio" name="basemapSel" id="bmGoogleRoad" onchange="switchBasemap('google-road')"><label for="bmGoogleRoad">🌍 Google ถนน</label></div>
+          <div class="toggle-row"><input type="radio" name="basemapSel" id="bmGoogleHybrid" onchange="switchBasemap('google-hybrid')"><label for="bmGoogleHybrid">🌍 Google ดาวเทียม + ชื่อ</label></div>
+        </div>
+        <div id="baseAttrib" style="font-size:9px;color:#475569;margin:2px 0 6px">© OpenStreetMap</div>
         <div class="slider-row">
-          <div class="slider-header"><span class="lbl">แผนที่ฐาน</span><span class="val" id="baseOpVal">85%</span></div>
-          <input type="range" id="baseOp" min="20" max="100" value="85" oninput="map.setPaintProperty('osm-base','raster-opacity',this.value/100);el('baseOpVal').textContent=this.value+'%'">
+          <div class="slider-header"><span class="lbl">ความโปร่งใสแผนที่ฐาน</span><span class="val" id="baseOpVal">85%</span></div>
+          <input type="range" id="baseOp" min="20" max="100" value="85" oninput="setBaseOpacity(this.value/100);el('baseOpVal').textContent=this.value+'%'">
         </div>
         <div class="slider-row">
           <div class="slider-header"><span class="lbl">Terrain overlay</span><span class="val" id="hillOpVal">30%</span></div>
@@ -783,27 +791,29 @@
 <script>
 // ═══════════════════════════════════════════════════════
 //  CONFIG — ใส่ key จริงใน keys.local.js (ดูตัวอย่างใน config.js)
-//  หรือเปิดผ่านลิงก์ #tk=..&gk=..&wk=.. ครั้งแรก (จำใน localStorage)
+//  หรือเปิดผ่านลิงก์ #tk=..&gk=..&wk=..&gmk=.. ครั้งแรก (จำใน localStorage)
 // ═══════════════════════════════════════════════════════
 (function(){
   try{
     const h = new URLSearchParams(location.hash.slice(1));
     const saved = JSON.parse(localStorage.getItem('kanfire_keys')||'{}');
     const fromUrl = {
-      TOMORROW_KEY: h.get('tk') || saved.TOMORROW_KEY,
-      GISTDA_KEY:   h.get('gk') || saved.GISTDA_KEY,
-      WAQI_TOKEN:   h.get('wk') || saved.WAQI_TOKEN,
+      TOMORROW_KEY:    h.get('tk')  || saved.TOMORROW_KEY,
+      GISTDA_KEY:      h.get('gk')  || saved.GISTDA_KEY,
+      WAQI_TOKEN:      h.get('wk')  || saved.WAQI_TOKEN,
+      GOOGLE_MAPS_KEY: h.get('gmk') || saved.GOOGLE_MAPS_KEY,
     };
     Object.keys(fromUrl).forEach(k=>{ if(!fromUrl[k]) delete fromUrl[k]; });
     localStorage.setItem('kanfire_keys', JSON.stringify(fromUrl));
     window.LOCAL_KEYS = Object.assign({}, fromUrl, window.LOCAL_KEYS||{});
-    if(h.has('tk')||h.has('gk')||h.has('wk'))
+    if(h.has('tk')||h.has('gk')||h.has('wk')||h.has('gmk'))
       history.replaceState(null,'',location.pathname+location.search);
   }catch(e){ console.warn('key bootstrap:', e); }
 })();
 const LOCAL_KEYS = window.LOCAL_KEYS || {};
 const TOMORROW_KEY  = LOCAL_KEYS.TOMORROW_KEY || 'YOUR_TOMORROW_IO_KEY_HERE';
 const GISTDA_KEY    = LOCAL_KEYS.GISTDA_KEY   || 'YOUR_GISTDA_KEY_HERE';
+const GOOGLE_MAPS_KEY = LOCAL_KEYS.GOOGLE_MAPS_KEY || '';
 const KAN_LON = 99.5316, KAN_LAT = 14.0023;
 const KAN_BBOX = [97.5, 13.5, 100.5, 16.0];
 const REFRESH_MS = 15 * 60 * 1000;
@@ -848,10 +858,16 @@ const map = new maplibregl.Map({
     glyphs:'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
     sources:{
       osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap'},
+      'esri-sat':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,attribution:'© Esri, Maxar, Earthstar Geographics'},
+      'esri-roads':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256},
+      'esri-labels':{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256},
       terrain:{type:'raster',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/normal/{z}/{x}/{y}.png'],tileSize:256}
     },
     layers:[
       {id:'osm-base',type:'raster',source:'osm',paint:{'raster-opacity':0.88}},
+      {id:'esri-sat-base',type:'raster',source:'esri-sat',layout:{visibility:'none'},paint:{'raster-opacity':0.88}},
+      {id:'esri-roads-lyr',type:'raster',source:'esri-roads',layout:{visibility:'none'},paint:{'raster-opacity':0.9}},
+      {id:'esri-labels-lyr',type:'raster',source:'esri-labels',layout:{visibility:'none'},paint:{'raster-opacity':1}},
       {id:'hillshade',type:'raster',source:'terrain',paint:{'raster-opacity':0.30,'raster-hue-rotate':190,'raster-saturation':-0.5}}
     ]
   },
@@ -860,6 +876,72 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:true}),'top-right');
 map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-left');
+
+// ═══════════════════════════════════════════════════════
+//  BASEMAP SWITCHER — OSM / Esri ดาวเทียม / Google (ถ้ามี key)
+// ═══════════════════════════════════════════════════════
+const BASEMAP_LAYERS = {
+  'osm':          ['osm-base'],
+  'esri-hybrid':  ['esri-sat-base','esri-roads-lyr','esri-labels-lyr'],
+  'esri-sat':     ['esri-sat-base'],
+  'google-road':  ['google-road-base'],
+  'google-hybrid':['google-hybrid-base'],
+};
+const BASEMAP_ATTRIB = {
+  'osm':'© OpenStreetMap',
+  'esri-hybrid':'© Esri, Maxar, Earthstar Geographics',
+  'esri-sat':'© Esri, Maxar, Earthstar Geographics',
+  'google-road':'© Google',
+  'google-hybrid':'© Google',
+};
+const ALL_BASE_LAYERS = ['osm-base','esri-sat-base','esri-roads-lyr','esri-labels-lyr','google-road-base','google-hybrid-base'];
+let currentBasemap = 'osm';
+
+function setBaseOpacity(v){
+  (BASEMAP_LAYERS[currentBasemap]||[]).forEach(id=>{
+    // ชั้นชื่อสถานที่คงความชัดไว้เสมอ อ่านง่ายกว่า
+    if(map.getLayer(id)) map.setPaintProperty(id,'raster-opacity', id==='esri-labels-lyr'?1:v);
+  });
+}
+
+// Google Map Tiles API — สร้าง session แล้วเพิ่ม source/layer ครั้งแรกที่เลือก
+async function ensureGoogleLayer(mode){
+  const layerId = mode+'-base';
+  if(map.getLayer(layerId)) return;
+  const body = mode==='google-road'
+    ? {mapType:'roadmap',  language:'th-TH', region:'TH'}
+    : {mapType:'satellite',language:'th-TH', region:'TH', layerTypes:['layerRoadmap']};
+  const r = await fetch('https://tile.googleapis.com/v1/createSession?key='+encodeURIComponent(GOOGLE_MAPS_KEY),{
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if(!r.ok) throw new Error('createSession HTTP '+r.status);
+  const js = await r.json();
+  map.addSource(mode+'-src',{type:'raster',
+    tiles:[`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${js.session}&key=${GOOGLE_MAPS_KEY}`],
+    tileSize:256, attribution:'© Google'});
+  map.addLayer({id:layerId,type:'raster',source:mode+'-src',
+    layout:{visibility:'none'},paint:{'raster-opacity':0.88}},'hillshade');
+}
+
+async function switchBasemap(mode){
+  try{
+    if(mode.startsWith('google')) await ensureGoogleLayer(mode);
+    currentBasemap = mode;
+    ALL_BASE_LAYERS.forEach(id=>{
+      if(map.getLayer(id))
+        map.setLayoutProperty(id,'visibility',(BASEMAP_LAYERS[mode]||[]).includes(id)?'visible':'none');
+    });
+    setBaseOpacity((el('baseOp')?.value||85)/100);
+    const at = el('baseAttrib'); if(at) at.textContent = BASEMAP_ATTRIB[mode]||'';
+  }catch(e){
+    console.warn('basemap:', e);
+    alert('เปิดแผนที่ Google ไม่สำเร็จ — ตรวจสอบว่า key เปิดใช้ "Map Tiles API" แล้ว\n('+e.message+')\nจะกลับไปใช้แผนที่ถนน OSM');
+    const r = el('bmOsm'); if(r) r.checked = true;
+    if(currentBasemap!=='osm') switchBasemap('osm');
+  }
+}
+
+// แสดงตัวเลือก Google เฉพาะเมื่อมี key (จาก keys.local.js หรือ #gmk=)
+if(GOOGLE_MAPS_KEY){ const g = el('googleBmRows'); if(g) g.style.display=''; }
 
 // ═══════════════════════════════════════════════════════
 //  MAP ON LOAD
