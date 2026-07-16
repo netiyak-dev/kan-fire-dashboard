@@ -783,7 +783,24 @@
 <script>
 // ═══════════════════════════════════════════════════════
 //  CONFIG — ใส่ key จริงใน keys.local.js (ดูตัวอย่างใน config.js)
+//  หรือเปิดผ่านลิงก์ #tk=..&gk=..&wk=.. ครั้งแรก (จำใน localStorage)
 // ═══════════════════════════════════════════════════════
+(function(){
+  try{
+    const h = new URLSearchParams(location.hash.slice(1));
+    const saved = JSON.parse(localStorage.getItem('kanfire_keys')||'{}');
+    const fromUrl = {
+      TOMORROW_KEY: h.get('tk') || saved.TOMORROW_KEY,
+      GISTDA_KEY:   h.get('gk') || saved.GISTDA_KEY,
+      WAQI_TOKEN:   h.get('wk') || saved.WAQI_TOKEN,
+    };
+    Object.keys(fromUrl).forEach(k=>{ if(!fromUrl[k]) delete fromUrl[k]; });
+    localStorage.setItem('kanfire_keys', JSON.stringify(fromUrl));
+    window.LOCAL_KEYS = Object.assign({}, fromUrl, window.LOCAL_KEYS||{});
+    if(h.has('tk')||h.has('gk')||h.has('wk'))
+      history.replaceState(null,'',location.pathname+location.search);
+  }catch(e){ console.warn('key bootstrap:', e); }
+})();
 const LOCAL_KEYS = window.LOCAL_KEYS || {};
 const TOMORROW_KEY  = LOCAL_KEYS.TOMORROW_KEY || 'YOUR_TOMORROW_IO_KEY_HERE';
 const GISTDA_KEY    = LOCAL_KEYS.GISTDA_KEY   || 'YOUR_GISTDA_KEY_HERE';
