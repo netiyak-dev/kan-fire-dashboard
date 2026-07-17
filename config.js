@@ -9,6 +9,7 @@
  *     GISTDA_KEY:      '...',
  *     WAQI_TOKEN:      '...',
  *     GOOGLE_MAPS_KEY: '...',   // ไม่บังคับ
+ *     SHEETS_URL:      '...',   // ไม่บังคับ — บันทึกกลาง ดู backend/SETUP.md
  *   };
  *
  * ⚠️ อย่า commit key จริงขึ้น GitHub — เก็บไว้ใน keys.local.js เท่านั้น
@@ -39,6 +40,12 @@ const CONFIG = {
   // ต้องผูก billing กับ Google Cloud; มี quota ฟรีรายเดือน
   // ถ้าไม่ใส่ ตัวเลือก Google จะถูกซ่อน (ยังใช้ดาวเทียม Esri ได้ฟรี)
   GOOGLE_MAPS_KEY: 'YOUR_GOOGLE_MAPS_KEY_HERE',
+
+  // ─── บันทึกกลาง Google Sheets (ไม่บังคับ) ─────────────────────
+  // ใช้สำหรับ: บันทึกจุดความร้อนกลางที่ทุกเครื่องเห็นตรงกัน
+  // วิธีติดตั้ง (~10 นาที ฟรี): ดู backend/SETUP.md
+  // ⚠️ URL นี้คือกุญแจเขียนข้อมูล — อย่า commit ขึ้น GitHub
+  SHEETS_URL: 'YOUR_APPS_SCRIPT_WEB_APP_URL_HERE',
 
   // ─── พื้นที่กาญจนบุรี ──────────────────────────────────────────
   // ศูนย์กลางแผนที่

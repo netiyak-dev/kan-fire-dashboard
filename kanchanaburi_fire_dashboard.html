@@ -484,6 +484,7 @@
           <button class="btn btn-gray btn-sm" style="flex:1" onclick="openDailyReport()">🖨 รายงานรายวัน</button>
           <button class="btn btn-gray btn-sm" style="flex:1" onclick="downloadLogCSV()">⬇ ดาวน์โหลด CSV</button>
         </div>
+        <div id="logSync" style="font-size:10px;color:#475569;margin-top:5px"></div>
       </div>
     </div>
 
@@ -816,11 +817,12 @@
       GISTDA_KEY:      h.get('gk')  || saved.GISTDA_KEY,
       WAQI_TOKEN:      h.get('wk')  || saved.WAQI_TOKEN,
       GOOGLE_MAPS_KEY: h.get('gmk') || saved.GOOGLE_MAPS_KEY,
+      SHEETS_URL:      h.get('su')  || saved.SHEETS_URL,
     };
     Object.keys(fromUrl).forEach(k=>{ if(!fromUrl[k]) delete fromUrl[k]; });
     localStorage.setItem('kanfire_keys', JSON.stringify(fromUrl));
     window.LOCAL_KEYS = Object.assign({}, fromUrl, window.LOCAL_KEYS||{});
-    if(h.has('tk')||h.has('gk')||h.has('wk')||h.has('gmk'))
+    if(h.has('tk')||h.has('gk')||h.has('wk')||h.has('gmk')||h.has('su'))
       history.replaceState(null,'',location.pathname+location.search);
   }catch(e){ console.warn('key bootstrap:', e); }
 })();
@@ -828,6 +830,7 @@ const LOCAL_KEYS = window.LOCAL_KEYS || {};
 const TOMORROW_KEY  = LOCAL_KEYS.TOMORROW_KEY || 'YOUR_TOMORROW_IO_KEY_HERE';
 const GISTDA_KEY    = LOCAL_KEYS.GISTDA_KEY   || 'YOUR_GISTDA_KEY_HERE';
 const GOOGLE_MAPS_KEY = LOCAL_KEYS.GOOGLE_MAPS_KEY || '';
+const SHEETS_URL = LOCAL_KEYS.SHEETS_URL || '';   // บันทึกกลาง Google Sheets — ดู backend/SETUP.md
 const KAN_LON = 99.5316, KAN_LAT = 14.0023;
 const KAN_BBOX = [97.5, 13.5, 100.5, 16.0];
 const REFRESH_MS = 15 * 60 * 1000;
@@ -3244,7 +3247,7 @@ function hotspotKey(hs){
 }
 
 function logHotspots(){
-  let added=0;
+  const newKeys=[];
   hsFeatures.forEach(hs=>{
     const key=hotspotKey(hs);
     if(loggedKeys.has(key)) return;
@@ -3264,24 +3267,100 @@ function logHotspots(){
       nearType: near?near.type:null,
       nearDist: near?+near.dist.toFixed(2):null,
     });
-    added++;
+    newKeys.push(key);
   });
-  if(added) saveFireLog();
+  if(newKeys.length){ saveFireLog(); queueSync(newKeys); }
 }
 
 // จุดดับไฟเพิ่ม/โหลดใหม่ → คำนวณจุดใกล้สุดของบันทึก "วันนี้" ใหม่
 function updateLogNearest(){
   const today=localDateStr(new Date());
-  let changed=false;
+  const changedKeys=[];
   fireLog.forEach(e=>{
     if(e.date!==today) return;
     const near=nearestSuppression(e.lat,e.lon);
     if(near && (e.nearDist==null || near.dist<e.nearDist || e.nearName!==near.name)){
       e.nearName=near.name; e.nearType=near.type; e.nearDist=+near.dist.toFixed(2);
-      changed=true;
+      changedKeys.push(e.key);
     }
   });
-  if(changed) saveFireLog();
+  if(changedKeys.length){ saveFireLog(); queueSync(changedKeys); }
+}
+
+// ── บันทึกกลาง: ซิงก์กับ Google Sheets (Apps Script) ────
+// ตั้งค่า SHEETS_URL ใน keys.local.js หรือ #su= — ดู backend/SETUP.md
+let pendingSync=new Set();
+try{ pendingSync=new Set(JSON.parse(localStorage.getItem('kanfire_pending')||'[]')); }catch(e){}
+let lastSyncAt=null, _syncBusy=false;
+
+function savePending(){
+  try{ localStorage.setItem('kanfire_pending', JSON.stringify([...pendingSync])); }catch(e){}
+}
+
+function queueSync(keys){
+  if(!SHEETS_URL) return;
+  keys.forEach(k=>pendingSync.add(k));
+  savePending();
+  flushSync();
+}
+
+async function flushSync(){
+  if(!SHEETS_URL||_syncBusy||!pendingSync.size){ updateSyncUI(); return; }
+  _syncBusy=true;
+  try{
+    const entries=fireLog.filter(e=>pendingSync.has(e.key));
+    // Content-Type text/plain → ไม่ติด CORS preflight ของ Apps Script
+    const r=await fetch(SHEETS_URL,{method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({entries})});
+    const js=await r.json();
+    if(js.ok){
+      entries.forEach(e=>pendingSync.delete(e.key));
+      savePending();
+      lastSyncAt=new Date();
+    }else console.warn('[SYNC]',js.error);
+  }catch(e){ console.warn('[SYNC]',e.message); }
+  _syncBusy=false;
+  updateSyncUI();
+}
+
+async function syncFromCentral(){
+  if(!SHEETS_URL){ updateSyncUI(); return; }
+  try{
+    const r=await fetch(SHEETS_URL);
+    const js=await r.json();
+    if(!js.ok) throw new Error(js.error||'bad response');
+    (js.entries||[]).forEach(en=>{
+      if(!en.key) return;
+      const local=fireLog.find(e=>String(e.key)===String(en.key));
+      if(!local){ fireLog.push(en); loggedKeys.add(String(en.key)); }
+      // ของกลางใหม่กว่า ยกเว้นรายการที่เครื่องนี้แก้ค้างอยู่ (รอส่งขึ้น)
+      else if(!pendingSync.has(local.key)) Object.assign(local,en);
+    });
+    fireLog.sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+    lastSyncAt=new Date();
+    saveFireLog();
+    // รายการที่มีแต่ในเครื่องนี้ → ส่งขึ้นกลาง
+    const centralKeys=new Set((js.entries||[]).map(e=>String(e.key)));
+    const localOnly=fireLog.filter(e=>!centralKeys.has(String(e.key))).map(e=>e.key);
+    if(localOnly.length) queueSync(localOnly); else flushSync();
+  }catch(e){
+    console.warn('[SYNC]',e.message);
+    updateSyncUI();
+  }
+}
+
+function updateSyncUI(){
+  const s=el('logSync'); if(!s) return;
+  if(!SHEETS_URL){
+    s.innerHTML='💾 บันทึกเฉพาะเครื่องนี้ · ตั้งค่าบันทึกกลางร่วมกันทุกเครื่องได้ — <a href="https://github.com/netiyak-dev/kan-fire-dashboard/blob/main/backend/SETUP.md" target="_blank" style="color:#60a5fa">คู่มือ</a>';
+  }else if(pendingSync.size){
+    s.textContent=`☁ รอซิงก์ ${pendingSync.size} รายการ… (จะส่งอัตโนมัติเมื่อเชื่อมต่อได้)`;
+  }else{
+    s.textContent=lastSyncAt
+      ? `☁ ซิงก์กลางล่าสุด ${lastSyncAt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}`
+      : '☁ บันทึกกลาง: กำลังเชื่อมต่อ…';
+  }
 }
 
 function updateLogUI(){
@@ -3296,10 +3375,12 @@ function updateLogUI(){
 }
 
 function clearFireLog(){
-  if(!confirm(`ล้างบันทึกจุดความร้อนทั้งหมด ${fireLog.length} รายการ?\n(แนะนำดาวน์โหลด CSV เก็บไว้ก่อน)`)) return;
+  const note=SHEETS_URL?'\n(ล้างเฉพาะเครื่องนี้ — บันทึกกลางใน Google Sheets ยังอยู่ และจะถูกดึงกลับมาในรอบซิงก์ถัดไป)':'\n(แนะนำดาวน์โหลด CSV เก็บไว้ก่อน)';
+  if(!confirm(`ล้างบันทึกจุดความร้อนทั้งหมด ${fireLog.length} รายการ?${note}`)) return;
   fireLog=[]; loggedKeys.clear();
+  pendingSync.clear(); savePending();
   localStorage.removeItem('kanfire_log');
-  updateLogUI();
+  updateLogUI(); updateSyncUI();
 }
 
 function logStatusText(e){
@@ -3381,6 +3462,11 @@ pushHotspotData=function(){
   logHotspots();        // บันทึกจุดใหม่ทุกจุดเพื่อรายงานรายวัน
 };
 updateLogUI();
+updateSyncUI();
+if(SHEETS_URL){
+  syncFromCentral();                          // ดึงบันทึกกลางตอนเปิดหน้า
+  setInterval(syncFromCentral, REFRESH_MS);   // และซิงก์ซ้ำทุกรอบรีเฟรช
+}
 
 </script>
 </body>
