@@ -471,6 +471,20 @@
           <div class="alert-ok">✅ ไม่มีการแจ้งเตือน</div>
         </div>
       </div>
+
+      <!-- FIRE LOG / DAILY REPORT -->
+      <div class="ps">
+        <div class="st">📋 บันทึกจุดความร้อน (วันนี้ <span id="logCount">0</span> จุด)</div>
+        <div style="font-size:10px;color:#475569;margin-bottom:6px">บันทึกอัตโนมัติทุกจุดที่ตรวจพบ พร้อมจุดดับไฟใกล้สุด (👥 ทีม · 💧 แหล่งน้ำ · 🏕 บัญชาการ · 🚒 สถานีดับเพลิง)</div>
+        <div style="display:flex;gap:4px;align-items:center;margin-bottom:4px">
+          <select id="logDate" class="pd-input" style="flex:1;font-size:11px"></select>
+          <button class="btn btn-gray btn-sm" onclick="clearFireLog()" title="ล้างบันทึกทั้งหมด">🗑</button>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="openDailyReport()">🖨 รายงานรายวัน</button>
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="downloadLogCSV()">⬇ ดาวน์โหลด CSV</button>
+        </div>
+      </div>
     </div>
 
     <!-- ===== TAB: PLAN ===== -->
@@ -1323,6 +1337,8 @@ function handleMapClick(lon,lat){
   updateFireSpread(simWindDeg);
   // วางจุดเฝ้าระวังใหม่ → เช็คไฟที่มีอยู่แล้วในรัศมีทันที
   if(currentTool==='watch') checkWatchAlerts();
+  // วางจุดดับไฟใหม่ → อัปเดตจุดดับไฟใกล้สุดในบันทึกวันนี้
+  if(['team','water','command'].includes(currentTool)) updateLogNearest();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2976,6 +2992,7 @@ async function fetchSensitiveAreas(force=false){
     console.log('[Alerts] พื้นที่เสี่ยง:',sensitiveAreas.length,'จุด');
     renderSensitiveLayer();
     if(hsFeatures.length) checkAlerts();
+    updateLogNearest();   // ได้สถานีดับเพลิงชุดใหม่ → อัปเดตบันทึกวันนี้
   }catch(e){
     console.error('[Alerts]',e);
   }
@@ -3181,13 +3198,189 @@ async function testNtfy(id){
   alert(`ส่งข้อความทดสอบไปที่ topic "${topic}" แล้ว\n\nเปิดแอป ntfy ที่ subscribe topic นี้ หรือดูที่\nhttps://ntfy.sh/${topic}`);
 }
 
+// ═══════════════════════════════════════════════════════
+//  FIRE LOG — บันทึกทุกจุดความร้อน (sim + จริง) เพื่อรายงานรายวัน
+//  เก็บใน localStorage พร้อมจุดดับไฟที่ใกล้ที่สุด
+// ═══════════════════════════════════════════════════════
+const SUPPRESS_RADIUS_KM = 10;   // เกินระยะนี้ถือว่า "ไม่มีจุดดับไฟใกล้เคียง"
+const SUPPRESS_LABEL = {team:'ทีมดับไฟ', water:'แหล่งน้ำ', command:'จุดบัญชาการ', fireStation:'สถานีดับเพลิง'};
+const SUPPRESS_EMOJI = {team:'👥', water:'💧', command:'🏕', fireStation:'🚒'};
+const localDateStr = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+let fireLog = [];
+try{ fireLog = JSON.parse(localStorage.getItem('kanfire_log')||'[]'); }catch(e){ fireLog=[]; }
+const loggedKeys = new Set(fireLog.map(e=>e.key));
+
+function saveFireLog(){
+  try{
+    if(fireLog.length>5000) fireLog = fireLog.slice(-5000);  // กัน localStorage เต็ม
+    localStorage.setItem('kanfire_log', JSON.stringify(fireLog));
+  }catch(e){ console.warn('[LOG]', e.message); }
+  updateLogUI();
+}
+
+// จุดดับไฟทั้งหมดที่รู้จัก: วางเอง (ทีม/น้ำ/บัญชาการ) + สถานีดับเพลิง OSM
+function suppressionPoints(){
+  const pts = placedItems
+    .filter(x=>['team','water','command'].includes(x.type))
+    .map(x=>({type:x.type, name:x.name, lat:x.lat, lon:x.lon}));
+  sensitiveAreas.filter(a=>a.type==='fireStation')
+    .forEach(a=>pts.push({type:'fireStation', name:a.name, lat:a.lat, lon:a.lon}));
+  return pts;
+}
+
+function nearestSuppression(lat,lon){
+  let best=null;
+  suppressionPoints().forEach(p=>{
+    const d=haversineDist(lat,lon,p.lat,p.lon);
+    if(!best||d<best.dist) best={...p, dist:d};
+  });
+  return best;
+}
+
+function hotspotKey(hs){
+  const [lon,lat]=hs.geometry.coordinates;
+  return hs.properties?.id || lat.toFixed(4)+'_'+lon.toFixed(4);
+}
+
+function logHotspots(){
+  let added=0;
+  hsFeatures.forEach(hs=>{
+    const key=hotspotKey(hs);
+    if(loggedKeys.has(key)) return;
+    loggedKeys.add(key);
+    const [lon,lat]=hs.geometry.coordinates;
+    const near=nearestSuppression(lat,lon);
+    const now=new Date();
+    fireLog.push({
+      key,
+      date: localDateStr(now),
+      time: now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}),
+      lat:+lat.toFixed(5), lon:+lon.toFixed(5),
+      frp: hs.properties?.frp!=null ? +(+hs.properties.frp).toFixed(1) : null,
+      src: hs.properties?.sim ? (hs.properties?.src||'จำลอง/รายงานภาคสนาม') : 'ดาวเทียม VIIRS/MODIS',
+      sim: !!hs.properties?.sim,
+      nearName: near?near.name:null,
+      nearType: near?near.type:null,
+      nearDist: near?+near.dist.toFixed(2):null,
+    });
+    added++;
+  });
+  if(added) saveFireLog();
+}
+
+// จุดดับไฟเพิ่ม/โหลดใหม่ → คำนวณจุดใกล้สุดของบันทึก "วันนี้" ใหม่
+function updateLogNearest(){
+  const today=localDateStr(new Date());
+  let changed=false;
+  fireLog.forEach(e=>{
+    if(e.date!==today) return;
+    const near=nearestSuppression(e.lat,e.lon);
+    if(near && (e.nearDist==null || near.dist<e.nearDist || e.nearName!==near.name)){
+      e.nearName=near.name; e.nearType=near.type; e.nearDist=+near.dist.toFixed(2);
+      changed=true;
+    }
+  });
+  if(changed) saveFireLog();
+}
+
+function updateLogUI(){
+  const today=localDateStr(new Date());
+  const cnt=el('logCount'); if(cnt) cnt.textContent=fireLog.filter(e=>e.date===today).length;
+  const sel=el('logDate'); if(!sel) return;
+  const dates=[...new Set(fireLog.map(e=>e.date))].sort().reverse();
+  const cur=sel.value;
+  sel.innerHTML=dates.map(d=>`<option value="${d}">${d}${d===today?' (วันนี้)':''} — ${fireLog.filter(e=>e.date===d).length} จุด</option>`).join('')
+    ||'<option value="">— ยังไม่มีบันทึก —</option>';
+  if(dates.includes(cur)) sel.value=cur;
+}
+
+function clearFireLog(){
+  if(!confirm(`ล้างบันทึกจุดความร้อนทั้งหมด ${fireLog.length} รายการ?\n(แนะนำดาวน์โหลด CSV เก็บไว้ก่อน)`)) return;
+  fireLog=[]; loggedKeys.clear();
+  localStorage.removeItem('kanfire_log');
+  updateLogUI();
+}
+
+function logStatusText(e){
+  if(e.nearDist==null) return `ไม่มีจุดดับไฟ (ยังไม่มีข้อมูลจุดดับไฟ)`;
+  return e.nearDist<=SUPPRESS_RADIUS_KM ? 'มีจุดดับไฟใกล้เคียง' : `ไม่มีจุดดับไฟในรัศมี ${SUPPRESS_RADIUS_KM} km`;
+}
+
+function downloadLogCSV(){
+  const date=el('logDate')?.value;
+  const rows=fireLog.filter(e=>!date||e.date===date);
+  if(!rows.length){ alert('ยังไม่มีข้อมูลบันทึก'); return; }
+  const esc=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const head=['วันที่','เวลา','ละติจูด','ลองจิจูด','FRP (MW)','แหล่งข้อมูล','จุดดับไฟใกล้สุด','ประเภท','ระยะ (km)','สถานะ'];
+  const csv=[head.join(',')]
+    .concat(rows.map(e=>[e.date,e.time,e.lat,e.lon,e.frp??'',esc(e.src),
+      esc(e.nearName||'—'),e.nearType?SUPPRESS_LABEL[e.nearType]:'—',e.nearDist??'',esc(logStatusText(e))].join(',')))
+    .join('\r\n');
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}); // BOM ให้ Excel อ่านไทยถูก
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`hotspot_log_${date||'all'}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function openDailyReport(){
+  const date=el('logDate')?.value || localDateStr(new Date());
+  const rows=fireLog.filter(e=>e.date===date);
+  if(!rows.length){ alert('ไม่มีบันทึกของวันที่เลือก'); return; }
+  const covered=rows.filter(e=>e.nearDist!=null&&e.nearDist<=SUPPRESS_RADIUS_KM);
+  const simCnt=rows.filter(e=>e.sim).length;
+  const maxFrp=Math.max(...rows.map(e=>e.frp||0));
+  const thDate=new Date(date+'T00:00:00').toLocaleDateString('th-TH',{year:'numeric',month:'long',day:'numeric'});
+  const tr=rows.map((e,i)=>`<tr${e.nearDist==null||e.nearDist>SUPPRESS_RADIUS_KM?' class="nocov"':''}>
+    <td>${i+1}</td><td>${e.time}</td><td>${e.lat}, ${e.lon}</td><td>${e.frp??'—'}</td><td>${escHtml(e.src)}</td>
+    <td>${e.nearName?`${SUPPRESS_EMOJI[e.nearType]||''} ${escHtml(e.nearName)} (${e.nearDist} km)`:'—'}</td>
+    <td>${logStatusText(e)}</td></tr>`).join('');
+  const w=window.open('','_blank');
+  if(!w){ alert('เบราว์เซอร์บล็อกป๊อปอัป — อนุญาตป๊อปอัปสำหรับหน้านี้ก่อนครับ'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8">
+<title>รายงานจุดความร้อนรายวัน ${date}</title>
+<style>
+ body{font-family:'Sarabun','TH Sarabun New',Tahoma,sans-serif;margin:24px;color:#111}
+ h1{font-size:18px;text-align:center;margin:0} h2{font-size:14px;text-align:center;font-weight:normal;margin:4px 0 16px}
+ .sum{display:flex;gap:16px;justify-content:center;margin-bottom:14px;font-size:13px}
+ .sum b{font-size:16px}
+ table{border-collapse:collapse;width:100%;font-size:12px}
+ th,td{border:1px solid #999;padding:4px 6px;text-align:center}
+ th{background:#eee}
+ tr.nocov td{background:#fde8e8}
+ .foot{margin-top:18px;font-size:11px;color:#555}
+ .noprint{text-align:center;margin-bottom:14px}
+ @media print{.noprint{display:none}}
+</style></head><body>
+<div class="noprint"><button onclick="print()" style="padding:6px 20px;font-size:14px">🖨 พิมพ์ / บันทึก PDF</button></div>
+<h1>รายงานจุดความร้อนรายวัน จังหวัดกาญจนบุรี</h1>
+<h2>ประจำวันที่ ${thDate}</h2>
+<div class="sum">
+  <span>จุดความร้อนทั้งหมด <b>${rows.length}</b> จุด</span>
+  <span>มีจุดดับไฟใกล้เคียง <b>${covered.length}</b> จุด</span>
+  <span style="color:#b91c1c">ไม่มีจุดดับไฟ <b>${rows.length-covered.length}</b> จุด</span>
+  <span>FRP สูงสุด <b>${maxFrp||'—'}</b> MW</span>
+  ${simCnt?`<span>จุดจำลอง/รายงานภาคสนาม <b>${simCnt}</b> จุด</span>`:''}
+</div>
+<table><thead><tr><th>#</th><th>เวลา</th><th>พิกัด</th><th>FRP (MW)</th><th>แหล่งข้อมูล</th><th>จุดดับไฟใกล้สุด</th><th>สถานะ</th></tr></thead>
+<tbody>${tr}</tbody></table>
+<div class="foot">เกณฑ์: จุดดับไฟใกล้เคียง = มีทีมดับไฟ/แหล่งน้ำ/จุดบัญชาการ/สถานีดับเพลิง ภายในรัศมี ${SUPPRESS_RADIUS_KM} km ·
+สร้างจาก Kanchanaburi Fire Dashboard เมื่อ ${new Date().toLocaleString('th-TH')}</div>
+</body></html>`);
+  w.document.close();
+}
+
 // Hook alerts into hotspot updates
 const _origPushHS=pushHotspotData;
 pushHotspotData=function(){
   _origPushHS();
   if(sensitiveAreas.length) checkAlerts();
   checkWatchAlerts();   // จุดเฝ้าระวังไม่ต้องรอโหลดพื้นที่เสี่ยง
+  logHotspots();        // บันทึกจุดใหม่ทุกจุดเพื่อรายงานรายวัน
 };
+updateLogUI();
 
 </script>
 </body>
