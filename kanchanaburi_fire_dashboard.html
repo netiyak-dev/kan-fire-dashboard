@@ -1288,7 +1288,7 @@ function handleMapClick(lon,lat){
   const src=currentTool==='hotspot'?(el('inSrc').value||'รายงานภาคสนาม'):null;
   const item={id,type:currentTool,lon,lat,frp,src,
     name:`${meta.label} #${placedItems.filter(x=>x.type===currentTool).length+1}`,
-    supervisor:'',phone:'',lineToken:''};
+    supervisor:'',phone:'',ntfyTopic:''};
   placedItems.push(item);
 
   // Add map marker
@@ -1352,7 +1352,7 @@ function renderPlacedList(){
         <div class="pi-label">${icons[item.type]||'📍'} ${escHtml(item.name)}</div>
         <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}</div>
         ${item.supervisor?`<div class="pi-meta" style="color:#f59e0b">👤 ${escHtml(item.supervisor)}${item.phone?' · 📞 '+escHtml(item.phone):''}</div>`:''}
-        ${item.lineToken?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ LINE Notify พร้อม</div>`:''}
+        ${item.ntfyTopic?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ ntfy แจ้งเตือนพร้อม</div>`:''}
       </div>
       <div style="display:flex;gap:2px;flex-shrink:0">
         ${(simMode||isAdmin) && editable.includes(item.type)?`<button class="del" onclick="togglePD('${item.id}')" title="แก้ไข" style="font-size:12px">✏️</button>`:''}
@@ -1374,9 +1374,10 @@ function renderPlacedList(){
         <input class="pd-input" type="tel" value="${escHtml(item.phone||'')}" placeholder="08x-xxx-xxxx" oninput="updateItemField('${item.id}','phone',this.value)">
       </div>
       ${item.type==='watch'?`<div class="pd-row">
-        <label class="pd-label">LINE Notify Token &nbsp;<a href="https://notify-bot.line.me/my/" target="_blank" style="color:#4ade80;text-decoration:none;font-size:9px">↗ รับ token</a></label>
-        <input class="pd-input" value="${escHtml(item.lineToken||'')}" placeholder="วาง token จาก notify-bot.line.me/my/" oninput="updateItemField('${item.id}','lineToken',this.value);refreshPlacedMeta('${item.id}')">
-        <div class="pd-hint">เมื่อไฟเข้ารัศมี 5 km → แจ้งเตือนอัตโนมัติ</div>
+        <label class="pd-label">ntfy topic &nbsp;<a href="https://ntfy.sh/" target="_blank" style="color:#4ade80;text-decoration:none;font-size:9px">↗ ntfy.sh</a></label>
+        <input class="pd-input" value="${escHtml(item.ntfyTopic||'')}" placeholder="ตั้งชื่อ topic เช่น kanfire-${item.id.slice(-4)}" oninput="updateItemField('${item.id}','ntfyTopic',this.value);refreshPlacedMeta('${item.id}')">
+        <div class="pd-hint">ติดตั้งแอป ntfy (iOS/Android) → subscribe topic ชื่อเดียวกัน<br>เมื่อไฟเข้ารัศมี 5 km → แจ้งเตือนเข้ามือถืออัตโนมัติ</div>
+        <button class="btn btn-gray btn-sm" style="width:100%;margin-top:4px" onclick="testNtfy('${item.id}')">🔔 ทดสอบส่งแจ้งเตือน</button>
       </div>`:''}
     </div>`:''}
   `).join('');
@@ -2452,7 +2453,7 @@ function getItemPopupHTML(item){
     if(item.phone) h+=` · <a href="tel:${escHtml(item.phone)}" style="color:#60a5fa">📞 ${escHtml(item.phone)}</a>`;
     h+='<br>';
   }
-  if(item.type==='watch') h+=`<span style="color:#f59e0b;font-size:10px">⭕ รัศมีเฝ้าระวัง 5 km${item.lineToken?' · LINE พร้อม ✅':''}</span><br>`;
+  if(item.type==='watch') h+=`<span style="color:#f59e0b;font-size:10px">⭕ รัศมีเฝ้าระวัง 5 km${item.ntfyTopic?' · ntfy พร้อม ✅':''}</span><br>`;
   if(simMode||isAdmin){
     h+=`<button onclick="togglePD('${item.id}');switchTab('plan')" style="margin-top:4px;background:#1c1200;border:1px solid #78350f;color:#fbbf24;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px;margin-right:4px">✏️ แก้ไข</button>`;
     h+=`<button onclick="removePlaced('${item.id}')" style="background:#7f1d1d;border:none;color:#fca5a5;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px">ลบ</button>`;
@@ -2990,7 +2991,7 @@ function checkAlerts(){
   activeAlerts=[...seen.values()].sort((a,b)=>+a.dist-+b.dist);
   renderAlertPanel();
 
-  // ── Watch-point specific alerts → LINE Notify ──────
+  // ── Watch-point specific alerts → ntfy.sh ──────────
   const watches=placedItems.filter(x=>x.type==='watch');
   watches.forEach(watch=>{
     hsFeatures.forEach(hs=>{
@@ -3006,7 +3007,7 @@ function checkAlerts(){
             +`\nพบจุดความร้อน ห่าง ${dist.toFixed(1)} km${frp}`
             +`\nพิกัด: ${hLat.toFixed(4)}N ${hLon.toFixed(4)}E`
             +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
-          if(watch.lineToken) sendLINENotify(watch.lineToken, msg);
+          if(watch.ntfyTopic) sendNtfyAlert(watch.ntfyTopic, msg, hLat, hLon);
           // Show toast-style alert in panel
           showWatchAlert(watch, dist.toFixed(1), frp);
         }
@@ -3024,7 +3025,7 @@ function showWatchAlert(watch, distKm, frpStr){
   div.style.borderLeftColor='#f59e0b';
   div.innerHTML=`<div class="alert-type">👁 ${escHtml(watch.name)} — ไฟเข้ารัศมี!</div>
     <div class="alert-detail">ระยะ <strong style="color:#fb923c">${distKm} km</strong>${frpStr}
-    ${watch.lineToken?'<br><span style="color:#4ade80">✅ ส่ง LINE แล้ว</span>':'<br><span style="color:#64748b">⚠️ ยังไม่มี LINE token</span>'}</div>`;
+    ${watch.ntfyTopic?'<br><span style="color:#4ade80">✅ ส่ง ntfy แล้ว</span>':'<br><span style="color:#64748b">⚠️ ยังไม่มี ntfy topic</span>'}</div>`;
   list.prepend(div);
   el('alertCount').textContent=+el('alertCount').textContent+1;
 }
@@ -3124,24 +3125,45 @@ function clearRoute(){
 }
 
 // ═══════════════════════════════════════════════════════
-//  LINE NOTIFY
+//  NTFY.SH ALERTS (แทน LINE Notify ที่ปิดบริการ มี.ค. 2025)
+//  ทีมติดตั้งแอป ntfy แล้ว subscribe topic เดียวกับที่ตั้งไว้ที่จุดเฝ้าระวัง
 // ═══════════════════════════════════════════════════════
 const notifiedSet=new Set(); // prevent duplicate notifications per hotspot-watch pair
 
-async function sendLINENotify(token, message){
-  if(!token||!token.trim()) return;
+// HTTP header รับเฉพาะ ASCII — encode หัวข้อภาษาไทยแบบ RFC 2047 (ntfy รองรับ)
+function rfc2047(s){
+  const bytes=new TextEncoder().encode(s);
+  let bin=''; bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return '=?UTF-8?B?'+btoa(bin)+'?=';
+}
+
+async function sendNtfyAlert(topic, message, lat, lon){
+  topic=(topic||'').trim();
+  if(!topic) return;
   try{
-    const body=new URLSearchParams({message});
-    const r=await fetch('https://notify-api.line.me/api/notify',{
-      method:'POST',
-      headers:{'Authorization':'Bearer '+token.trim(),'Content-Type':'application/x-www-form-urlencoded'},
-      body
-    });
-    if(r.ok) console.log('[LINE] ✅ Sent');
-    else console.warn('[LINE] ❌',r.status, await r.text());
+    const headers={
+      'Title': rfc2047('🔥 แจ้งเตือนไฟป่า กาญจนบุรี'),
+      'Priority':'urgent',
+      'Tags':'rotating_light,fire',
+    };
+    if(lat!=null && lon!=null)
+      headers['Click']=`https://www.google.com/maps?q=${lat},${lon}`; // แตะแจ้งเตือน → เปิดพิกัด
+    const r=await fetch('https://ntfy.sh/'+encodeURIComponent(topic),{method:'POST',headers,body:message});
+    if(r.ok) console.log('[ntfy] ✅ Sent →',topic);
+    else console.warn('[ntfy] ❌',r.status, await r.text());
   }catch(e){
-    console.error('[LINE]',e.message,'— อาจต้องใช้ CORS proxy หากเปิดแบบ file://');
+    console.error('[ntfy]',e.message);
   }
+}
+
+async function testNtfy(id){
+  const item=placedItems.find(x=>x.id===id);
+  const topic=(item?.ntfyTopic||'').trim();
+  if(!topic){ alert('ใส่ชื่อ topic ก่อนครับ'); return; }
+  await sendNtfyAlert(topic,
+    `ทดสอบแจ้งเตือนจากจุดเฝ้าระวัง "${item.name}"\nเวลา: ${new Date().toLocaleString('th-TH')}`,
+    item.lat, item.lon);
+  alert(`ส่งข้อความทดสอบไปที่ topic "${topic}" แล้ว\n\nเปิดแอป ntfy ที่ subscribe topic นี้ หรือดูที่\nhttps://ntfy.sh/${topic}`);
 }
 
 // Hook alerts into hotspot updates
