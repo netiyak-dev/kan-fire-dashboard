@@ -1321,6 +1321,8 @@ function handleMapClick(lon,lat){
 
   renderPlacedList();
   updateFireSpread(simWindDeg);
+  // วางจุดเฝ้าระวังใหม่ → เช็คไฟที่มีอยู่แล้วในรัศมีทันที
+  if(currentTool==='watch') checkWatchAlerts();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1385,7 +1387,16 @@ function renderPlacedList(){
 
 function escHtml(s){return(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function togglePD(id){el('pd-'+id)?.classList.toggle('show');}
-function updateItemField(id,field,value){const x=placedItems.find(i=>i.id===id);if(x) x[field]=value;}
+let _ntfyRecheckTimer=null;
+function updateItemField(id,field,value){
+  const x=placedItems.find(i=>i.id===id);if(!x)return;
+  x[field]=value;
+  // ตั้ง/แก้ topic เสร็จ (หยุดพิมพ์ 3 วิ) → เช็คไฟค้างในรัศมีแล้วส่งแจ้งเตือน
+  if(field==='ntfyTopic'){
+    clearTimeout(_ntfyRecheckTimer);
+    if((value||'').trim()) _ntfyRecheckTimer=setTimeout(checkWatchAlerts,3000);
+  }
+}
 function refreshPlacedMeta(id){
   const item=placedItems.find(x=>x.id===id);if(!item)return;
   const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
@@ -2990,28 +3001,32 @@ function checkAlerts(){
   });
   activeAlerts=[...seen.values()].sort((a,b)=>+a.dist-+b.dist);
   renderAlertPanel();
+}
 
-  // ── Watch-point specific alerts → ntfy.sh ──────────
+// ── Watch-point alerts → ntfy.sh ────────────────────────
+// ทำงานอิสระจาก sensitiveAreas: เรียกทุกครั้งที่ hotspot เปลี่ยน
+// (วางเองใน sim mode หรือข้อมูลจริงเข้ามา) และเมื่อวางจุดเฝ้าระวังใหม่
+function checkWatchAlerts(){
   const watches=placedItems.filter(x=>x.type==='watch');
   watches.forEach(watch=>{
     hsFeatures.forEach(hs=>{
       const [hLon,hLat]=hs.geometry.coordinates;
       const dist=haversineDist(watch.lat,watch.lon,hLat,hLon);
-      if(dist<=5){
-        const key=`${watch.id}_${hs.properties?.id||hLon.toFixed(4)+'_'+hLat.toFixed(4)}`;
-        if(!notifiedSet.has(key)){
-          notifiedSet.add(key);
-          const frp=hs.properties?.frp?` FRP ${(+hs.properties.frp).toFixed(1)} MW`:'';
-          const msg=`\n🔥 แจ้งเตือนไฟป่า!\nจุดเฝ้าระวัง: ${watch.name}`
-            +(watch.supervisor?`\nหัวหน้า: ${watch.supervisor}`:'')
-            +`\nพบจุดความร้อน ห่าง ${dist.toFixed(1)} km${frp}`
-            +`\nพิกัด: ${hLat.toFixed(4)}N ${hLon.toFixed(4)}E`
-            +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
-          if(watch.ntfyTopic) sendNtfyAlert(watch.ntfyTopic, msg, hLat, hLon);
-          // Show toast-style alert in panel
-          showWatchAlert(watch, dist.toFixed(1), frp);
-        }
-      }
+      if(dist>5) return;
+      const frp=hs.properties?.frp?` FRP ${(+hs.properties.frp).toFixed(1)} MW`:'';
+      // Toast ในแผงแจ้งเตือน (ซ้ำไม่เพิ่ม — กันไว้ใน showWatchAlert)
+      showWatchAlert(watch, dist.toFixed(1), frp);
+      // ยังไม่ตั้ง topic → ไม่กิน notifiedSet เพื่อให้ส่งได้ทันทีที่ตั้งแล้ว
+      if(!(watch.ntfyTopic||'').trim()) return;
+      const key=`${watch.id}_${hs.properties?.id||hLon.toFixed(4)+'_'+hLat.toFixed(4)}`;
+      if(notifiedSet.has(key)) return;
+      notifiedSet.add(key);
+      const msg=`\n🔥 แจ้งเตือนไฟป่า!\nจุดเฝ้าระวัง: ${watch.name}`
+        +(watch.supervisor?`\nหัวหน้า: ${watch.supervisor}`:'')
+        +`\nพบจุดความร้อน ห่าง ${dist.toFixed(1)} km${frp}`
+        +`\nพิกัด: ${hLat.toFixed(4)}N ${hLon.toFixed(4)}E`
+        +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
+      sendNtfyAlert(watch.ntfyTopic, msg, hLat, hLon);
     });
   });
 }
@@ -3171,6 +3186,7 @@ const _origPushHS=pushHotspotData;
 pushHotspotData=function(){
   _origPushHS();
   if(sensitiveAreas.length) checkAlerts();
+  checkWatchAlerts();   // จุดเฝ้าระวังไม่ต้องรอโหลดพื้นที่เสี่ยง
 };
 
 </script>
