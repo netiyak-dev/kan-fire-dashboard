@@ -949,6 +949,11 @@ async function switchBasemap(mode){
     });
     setBaseOpacity((el('baseOp')?.value||85)/100);
     const at = el('baseAttrib'); if(at) at.textContent = BASEMAP_ATTRIB[mode]||'';
+    // sync radio ใน panel + ปุ่มลัดบนแผนที่
+    const radioId={'osm':'bmOsm','esri-hybrid':'bmEsriHybrid','esri-sat':'bmEsriSat','google-road':'bmGoogleRoad','google-hybrid':'bmGoogleHybrid'}[mode];
+    const rb=el(radioId); if(rb&&!rb.checked) rb.checked=true;
+    const qb=el('quickSatBtn');
+    if(qb){ qb.textContent = mode==='osm'?'🛰':'🗺'; qb.title = mode==='osm'?'ดูภาพดาวเทียม':'กลับแผนที่ถนน'; }
   }catch(e){
     console.warn('basemap:', e);
     alert('เปิดแผนที่ Google ไม่สำเร็จ — ตรวจสอบว่า key เปิดใช้ "Map Tiles API" แล้ว\n('+e.message+')\nจะกลับไปใช้แผนที่ถนน OSM');
@@ -959,6 +964,22 @@ async function switchBasemap(mode){
 
 // แสดงตัวเลือก Google เฉพาะเมื่อมี key (จาก keys.local.js หรือ #gmk=)
 if(GOOGLE_MAPS_KEY){ const g = el('googleBmRows'); if(g) g.style.display=''; }
+
+// ปุ่มลัด 🛰 บนแผนที่ — สลับถนน ↔ ดาวเทียม+ชื่อ ทันที (แบบ Google Maps)
+map.addControl({
+  onAdd(){
+    const d=document.createElement('div');
+    d.className='maplibregl-ctrl maplibregl-ctrl-group';
+    const b=document.createElement('button');
+    b.id='quickSatBtn'; b.type='button';
+    b.textContent='🛰'; b.title='ดูภาพดาวเทียม';
+    b.style.fontSize='15px';
+    b.onclick=()=>switchBasemap(currentBasemap==='osm'?'esri-hybrid':'osm');
+    d.appendChild(b);
+    this._d=d; return d;
+  },
+  onRemove(){ this._d.remove(); }
+},'top-right');
 
 // ═══════════════════════════════════════════════════════
 //  MAP ON LOAD
