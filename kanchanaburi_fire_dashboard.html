@@ -2958,24 +2958,30 @@ function processPOIGeoJSON(geojson){
     const p = feat.properties||{};
     const coords = feat.geometry?.coordinates;
     if(!coords||!coords[0]||!coords[1]) return;
-    // GeoJSON จาก Overpass Turbo ใส่ tags เป็น properties โดยตรง
-    const amenity = p.amenity||p['@amenity']||'';
-    const religion = p.religion||'';
-    const office   = p.office||'';
     const name = p['name:th']||p.name||'ไม่ระบุชื่อ';
 
-    const f = {type:'Feature', geometry:{type:'Point',coordinates:coords},
-      properties:{name, subtype:''}};
-
-    if(amenity==='school'){
-      f.properties.subtype='โรงเรียน'; schools.push(f);
-    } else if(amenity==='place_of_worship' && religion==='buddhist'){
-      f.properties.subtype='วัด / สำนักสงฆ์'; temples.push(f);
-    } else if(office==='government'||amenity==='townhall'){
-      f.properties.subtype = name.includes('เทศบาล')?'เทศบาล':
-                             name.includes('อำเภอ')?'ที่ว่าการอำเภอ':'อบต';
-      abts.push(f);
+    // ไฟล์ที่บันทึกจาก dashboard เอง (💾) หรือจาก fetch_poi.py จะมี subtype
+    // จัดหมวดไว้แล้ว — ใช้ค่านี้ก่อน ถ้าไม่มีค่อย fallback ไปอ่าน raw OSM tags
+    // (เช่น export ตรงจาก overpass-turbo.eu ที่ยังไม่ผ่าน dashboard)
+    let subtype = p.subtype || '';
+    if(!subtype){
+      const amenity = p.amenity||p['@amenity']||'';
+      const religion = p.religion||'';
+      const office   = p.office||'';
+      if(amenity==='school') subtype='โรงเรียน';
+      else if(amenity==='place_of_worship' && religion==='buddhist') subtype='วัด / สำนักสงฆ์';
+      else if(office==='government'||amenity==='townhall'){
+        subtype = name.includes('เทศบาล')?'เทศบาล':
+                  name.includes('อำเภอ')?'ที่ว่าการอำเภอ':'อบต';
+      }
     }
+
+    const f = {type:'Feature', geometry:{type:'Point',coordinates:coords},
+      properties:{name, subtype}};
+
+    if(subtype==='โรงเรียน') schools.push(f);
+    else if(subtype.includes('วัด')||subtype.includes('สำนักสงฆ์')) temples.push(f);
+    else if(subtype.includes('อบต')||subtype.includes('เทศบาล')||subtype.includes('อำเภอ')) abts.push(f);
   });
 
   const toFC = arr => ({type:'FeatureCollection',features:arr});
