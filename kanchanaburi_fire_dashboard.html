@@ -751,9 +751,11 @@
               <input type="password" id="gistdaApiKey" placeholder="วาง API Key ที่นี่" style="flex:1;background:#0f172a;border:1px solid #334155;color:#e2e8f0;padding:4px 7px;border-radius:5px;font-size:10px;min-width:0">
             </div>
           </div>
-          <div style="margin-top:8px">
-            <button class="btn btn-blue btn-sm" onclick="fetchGistdaCrops()" style="width:100%">🛰 โหลดข้อมูลพืชเกษตร GISTDA</button>
+          <div style="margin-top:8px;display:flex;gap:4px">
+            <button id="gistdaLoadBtn" class="btn btn-blue btn-sm" onclick="fetchGistdaCrops()" style="flex:1">🛰 โหลดข้อมูลพืชเกษตร GISTDA</button>
+            <button id="gistdaCancelBtn" class="btn btn-gray btn-sm" onclick="cancelGistdaFetch()" style="display:none" title="ยกเลิก">⏹</button>
           </div>
+          <div style="font-size:9px;color:#475569;margin-top:2px">สแกนทั้งจังหวัดทีละพิกัด (เหมือน fetch_agri.py) — ใช้เวลาประมาณ 2-5 นาที</div>
 
           <div style="display:flex;gap:6px;margin-top:6px">
             <label class="btn btn-gray btn-sm" style="flex:1;text-align:center;cursor:pointer">
@@ -2122,71 +2124,125 @@ function toggleGistdaTile(on){
 }
 
 // ═══════════════════════════════════════════════════════
-//  GISTDA CROP API (ต้องการ API Key)
+//  GISTDA CROP API (ต้องการ API Key) — point-query grid sampling
+//  API จำกัดพื้นที่แบบ polygon ไว้ที่ < 20 ตร.กม./ครั้ง จึงถามทีละพิกัด
+//  (lat/lon) เหมือน fetch_agri.py แล้วสแกนทั้งจังหวัดเป็นกริด
 // ═══════════════════════════════════════════════════════
-// Kanchanaburi province boundary (simplified polygon)
-const KAN_BOUNDARY = {
-  type:'Feature', properties:{},
-  geometry:{type:'Polygon', coordinates:[[
-    [98.00,13.50],[98.00,15.75],[100.60,15.75],[100.60,13.50],[98.00,13.50]
-  ]]}
-};
-
 const GISTDA_CROP_ENDPOINTS = {
   sugarcane: 'agriculture/sugarcane-weekly-40m',
   rice:      'agriculture/rice-weekly-30m',
   maize:     'agriculture/corn-weekly-30m',
   cassava:   'agriculture/cassava-weekly-30m',
 };
+const GISTDA_GRID_STEP = 0.15;   // องศา (~16 กม./จุด) — เท่ากับ fetch_agri.py
+const GISTDA_CONCURRENCY = 6;
+
+function gistdaFrange(start, stop, step){
+  const n = Math.ceil((stop - start) / step - 1e-9);
+  const out = [];
+  for(let i=0;i<=n;i++) out.push(+(start + i*step).toFixed(4));
+  return out;
+}
+function buildGistdaGrid(){
+  const lons = gistdaFrange(98.0, 100.6, GISTDA_GRID_STEP);
+  const lats = gistdaFrange(13.5, 15.75, GISTDA_GRID_STEP);
+  const pts = [];
+  for(const lon of lons) for(const lat of lats) pts.push([lon,lat]);
+  return pts;
+}
+
+async function pooledMap(items, worker, concurrency){
+  let i = 0;
+  async function lane(){
+    while(i < items.length){
+      if(_gistdaAbort) return;
+      const idx = i++;
+      await worker(items[idx]);
+    }
+  }
+  await Promise.all(Array.from({length:concurrency}, lane));
+}
+
+// เรียก API ทีละพิกัด — ตอบกลับ 3 แบบ: JSON {result:'found'/'not found'},
+// หรือข้อความล้วน ("Out of area.") ที่ไม่ใช่ JSON → ถือว่าไม่พบ
+async function queryGistdaPoint(base, endpoint, lon, lat, apiKey){
+  const url = `${base}${endpoint}?lat=${lat}&lon=${lon}&api_key=${encodeURIComponent(apiKey)}`;
+  const ctrl = new AbortController();
+  const t = setTimeout(()=>ctrl.abort(), 15000);
+  try{
+    const r = await fetch(url, {signal:ctrl.signal});
+    clearTimeout(t);
+    if(r.status===401) throw Object.assign(new Error('API Key ไม่ถูกต้อง'),{fatal:true});
+    if(!r.ok) return null;
+    const ct = r.headers.get('content-type')||'';
+    if(!ct.includes('json')) return null; // ข้อความ error เช่น "Out of area."
+    const data = await r.json();
+    return data?.result==='found' ? data : null;
+  }catch(e){
+    clearTimeout(t);
+    if(e.fatal) throw e;
+    return null; // timeout/เครือข่ายขัดข้อง — ข้ามจุดนี้ ไม่หยุดทั้งหมด
+  }
+}
+
+let _gistdaAbort = false;
+function cancelGistdaFetch(){ _gistdaAbort = true; }
 
 async function fetchGistdaCrops(){
   const apiKey = GISTDA_KEY || (el('gistdaApiKey')?.value||'').trim();
   if(!apiKey){ el('agriStatus').textContent='⚠️ ไม่พบ GISTDA API Key'; return; }
-  el('agriStatus').textContent='🛰 กำลังดึงข้อมูลดาวเทียม GISTDA…';
+
+  const btn = el('gistdaLoadBtn'), cancelBtn = el('gistdaCancelBtn');
+  _gistdaAbort = false;
+  if(btn){ btn.disabled=true; btn.style.display='none'; }
+  if(cancelBtn) cancelBtn.style.display='';
 
   const BASE = 'https://api-gateway.gistda.or.th/api/2.0/resources/gi-service/v2.2/';
-  const areaParam = encodeURIComponent(JSON.stringify(KAN_BOUNDARY));
+  const grid = buildGistdaGrid();
+  const total = grid.length * Object.keys(GISTDA_CROP_ENDPOINTS).length;
   const allFeatures = [];
   const counts = {};
+  let done = 0, fatalErr = null;
 
   for(const [crop, endpoint] of Object.entries(GISTDA_CROP_ENDPOINTS)){
+    if(_gistdaAbort) break;
+    let found = 0;
     try{
-      el('agriStatus').textContent=`🛰 กำลังดึง ${CROP_META[crop]?.label||crop}…`;
-      const url = `${BASE}${endpoint}?api_key=${encodeURIComponent(apiKey)}&area=${areaParam}`;
-      const ctrl = new AbortController();
-      const t = setTimeout(()=>ctrl.abort(), 30000);
-      const r = await fetch(url, {signal:ctrl.signal});
-      clearTimeout(t);
-      if(!r.ok){ console.warn(`[GISTDA] ${crop}: HTTP ${r.status}`); continue; }
-      const data = await r.json();
-
-      // GISTDA API returns GeoJSON or array of features
-      const features = data.features || data.data || [];
-      let cnt = 0;
-      for(const f of features){
-        if(!f.geometry) continue;
-        f.properties = f.properties || {};
-        f.properties.crop = crop;
-        f.properties.cropLabel = CROP_META[crop]?.label || crop;
-        allFeatures.push(f);
-        cnt++;
-      }
-      counts[crop] = cnt;
+      await pooledMap(grid, async ([lon,lat])=>{
+        if(_gistdaAbort) return;
+        const data = await queryGistdaPoint(BASE, endpoint, lon, lat, apiKey);
+        done++;
+        if(data){
+          allFeatures.push({type:'Feature',
+            geometry:{type:'Point', coordinates:[lon,lat]},
+            properties:{crop, cropLabel:CROP_META[crop]?.label||crop, update:data.update||null}});
+          found++;
+        }
+        if(done%10===0 || done===total)
+          el('agriStatus').textContent=`🛰 กำลังสแกน ${CROP_META[crop]?.label||crop}… (${done}/${total} จุด · พบ ${found} จุด)`;
+      }, GISTDA_CONCURRENCY);
     }catch(e){
-      console.warn(`[GISTDA] ${crop} error:`, e.message);
-      counts[crop] = 0;
+      if(e.fatal){ fatalErr=e; break; }
     }
+    counts[crop] = found;
   }
 
+  if(btn){ btn.disabled=false; btn.style.display=''; }
+  if(cancelBtn) cancelBtn.style.display='none';
+
+  if(fatalErr){ el('agriStatus').textContent='⚠️ '+fatalErr.message; return; }
+
   if(allFeatures.length === 0){
-    el('agriStatus').textContent='⚠️ ไม่ได้รับข้อมูล — ตรวจสอบ API Key หรือลองใช้ 📂 โหลดไฟล์ แทน';
+    el('agriStatus').textContent = _gistdaAbort
+      ? '⏹ ยกเลิกแล้ว — ยังไม่พบข้อมูล'
+      : '⚠️ ไม่พบแปลงพืชในกริดนี้ — ลองใช้ 📂 โหลดไฟล์ แทน';
     return;
   }
 
   const geojson = {type:'FeatureCollection', features:allFeatures};
   processAgriGeoJSON(geojson);
   const parts = Object.entries(counts).filter(([,v])=>v>0).map(([k,v])=>`${CROP_META[k]?.label||k} ${v}`);
-  el('agriStatus').textContent=`✅ GISTDA: ${parts.join(' · ')} แปลง`;
+  el('agriStatus').textContent = (_gistdaAbort?'⏹ ยกเลิกกลางทาง — ':'✅ GISTDA: ')+`${parts.join(' · ')} จุด`;
 }
 
 // ═══════════════════════════════════════════════════════
