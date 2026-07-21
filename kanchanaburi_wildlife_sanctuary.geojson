@@ -348,7 +348,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.2135380960625,
-    "centroid_lat": 14.635127722281272
+    "centroid_lat": 14.635127722281272,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -858,7 +860,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.31450260072151,
-    "centroid_lat": 14.192456931212359
+    "centroid_lat": 14.192456931212359,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -1328,7 +1332,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.27706378859199,
-    "centroid_lat": 14.27866197149255
+    "centroid_lat": 14.27866197149255,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -1548,7 +1554,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.33762259000956,
-    "centroid_lat": 14.254975437000802
+    "centroid_lat": 14.254975437000802,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -2472,7 +2480,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.33979003305805,
-    "centroid_lat": 14.549474481423976
+    "centroid_lat": 14.549474481423976,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -2792,7 +2802,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.32868822359099,
-    "centroid_lat": 14.427158532396522
+    "centroid_lat": 14.427158532396522,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -3426,7 +3438,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.22913951572706,
-    "centroid_lat": 14.562573024747408
+    "centroid_lat": 14.562573024747408,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -4052,7 +4066,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.24217638358132,
-    "centroid_lat": 14.462361478836678
+    "centroid_lat": 14.462361478836678,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -4702,7 +4718,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.23390738420126,
-    "centroid_lat": 14.381385282009441
+    "centroid_lat": 14.381385282009441,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -5020,7 +5038,9 @@
     "name": "สลักพระ",
     "name_key": "สลักพระ",
     "centroid_lon": 99.36830851517834,
-    "centroid_lat": 14.630173536593993
+    "centroid_lat": 14.630173536593993,
+    "forest_type_breakdown": "{\"total_rai\": 569355.9, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 521297.2, \"percent\": 91.56}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 46729.7, \"percent\": 8.21}, {\"name\": \"ป่าไผ่\", \"area_rai\": 847.5, \"percent\": 0.15}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 481.6, \"percent\": 0.08}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -5220,7 +5240,9 @@
     "name": "ห้วยขาแข้ง",
     "name_key": "ห้วยขาแข้ง",
     "centroid_lon": 99.01232094235765,
-    "centroid_lat": 15.06362779309274
+    "centroid_lat": 15.06362779309274,
+    "forest_type_breakdown": "{\"total_rai\": 156.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 134.4, \"percent\": 86.11}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 21.7, \"percent\": 13.89}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -6624,7 +6646,9 @@
     "name": "ห้วยขาแข้ง",
     "name_key": "ห้วยขาแข้ง",
     "centroid_lon": 99.16304420035732,
-    "centroid_lat": 15.030515487743108
+    "centroid_lat": 15.030515487743108,
+    "forest_type_breakdown": "{\"total_rai\": 156.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 134.4, \"percent\": 86.11}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 21.7, \"percent\": 13.89}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -7948,7 +7972,9 @@
     "name": "ห้วยขาแข้ง",
     "name_key": "ห้วยขาแข้ง",
     "centroid_lon": 99.00042760813601,
-    "centroid_lat": 15.131328822800903
+    "centroid_lat": 15.131328822800903,
+    "forest_type_breakdown": "{\"total_rai\": 156.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 134.4, \"percent\": 86.11}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 21.7, \"percent\": 13.89}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -8440,7 +8466,9 @@
     "name": "อุ้มผาง",
     "name_key": "อุ้มผาง",
     "centroid_lon": 98.61169875564308,
-    "centroid_lat": 15.639642312763538
+    "centroid_lat": 15.639642312763538,
+    "forest_type_breakdown": "{\"total_rai\": 86.6, \"types\": [{\"name\": \"ป่าดิบเขา\", \"area_rai\": 66.4, \"percent\": 76.71}, {\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 20.2, \"percent\": 23.29}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -8964,7 +8992,9 @@
     "name": "ทุ่งใหญ่นเรศวร",
     "name_key": "ทุ่งใหญ่นเรศวร",
     "centroid_lon": 98.99058922255969,
-    "centroid_lat": 15.041807077801268
+    "centroid_lat": 15.041807077801268,
+    "forest_type_breakdown": "{\"total_rai\": 1300982.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 673165.9, \"percent\": 51.74}, {\"name\": \"ป่าดิบเขา\", \"area_rai\": 558382.3, \"percent\": 42.92}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 45923.0, \"percent\": 3.53}, {\"name\": \"ป่าทุ่ง\", \"area_rai\": 20988.6, \"percent\": 1.61}, {\"name\": \"ป่าไผ่\", \"area_rai\": 2489.2, \"percent\": 0.19}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 33.2, \"percent\": 0.0}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -10194,7 +10224,9 @@
     "name": "ทุ่งใหญ่นเรศวร",
     "name_key": "ทุ่งใหญ่นเรศวร",
     "centroid_lon": 98.85770449962553,
-    "centroid_lat": 15.108042072336042
+    "centroid_lat": 15.108042072336042,
+    "forest_type_breakdown": "{\"total_rai\": 1300982.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 673165.9, \"percent\": 51.74}, {\"name\": \"ป่าดิบเขา\", \"area_rai\": 558382.3, \"percent\": 42.92}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 45923.0, \"percent\": 3.53}, {\"name\": \"ป่าทุ่ง\", \"area_rai\": 20988.6, \"percent\": 1.61}, {\"name\": \"ป่าไผ่\", \"area_rai\": 2489.2, \"percent\": 0.19}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 33.2, \"percent\": 0.0}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -10650,7 +10682,9 @@
     "name": "ทุ่งใหญ่นเรศวร",
     "name_key": "ทุ่งใหญ่นเรศวร",
     "centroid_lon": 98.43838461580334,
-    "centroid_lat": 15.329721579629826
+    "centroid_lat": 15.329721579629826,
+    "forest_type_breakdown": "{\"total_rai\": 1300982.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 673165.9, \"percent\": 51.74}, {\"name\": \"ป่าดิบเขา\", \"area_rai\": 558382.3, \"percent\": 42.92}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 45923.0, \"percent\": 3.53}, {\"name\": \"ป่าทุ่ง\", \"area_rai\": 20988.6, \"percent\": 1.61}, {\"name\": \"ป่าไผ่\", \"area_rai\": 2489.2, \"percent\": 0.19}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 33.2, \"percent\": 0.0}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -10874,7 +10908,9 @@
     "name": "ทุ่งใหญ่นเรศวร",
     "name_key": "ทุ่งใหญ่นเรศวร",
     "centroid_lon": 98.53278071781483,
-    "centroid_lat": 15.142857879358903
+    "centroid_lat": 15.142857879358903,
+    "forest_type_breakdown": "{\"total_rai\": 1300982.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 673165.9, \"percent\": 51.74}, {\"name\": \"ป่าดิบเขา\", \"area_rai\": 558382.3, \"percent\": 42.92}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 45923.0, \"percent\": 3.53}, {\"name\": \"ป่าทุ่ง\", \"area_rai\": 20988.6, \"percent\": 1.61}, {\"name\": \"ป่าไผ่\", \"area_rai\": 2489.2, \"percent\": 0.19}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 33.2, \"percent\": 0.0}]}",
+    "forest_type_year": 2566
    }
   },
   {
@@ -13248,7 +13284,9 @@
     "name": "ทุ่งใหญ่นเรศวร",
     "name_key": "ทุ่งใหญ่นเรศวร",
     "centroid_lon": 98.65470171019665,
-    "centroid_lat": 15.330272744658153
+    "centroid_lat": 15.330272744658153,
+    "forest_type_breakdown": "{\"total_rai\": 1300982.1, \"types\": [{\"name\": \"ป่าเบญจพรรณ\", \"area_rai\": 673165.9, \"percent\": 51.74}, {\"name\": \"ป่าดิบเขา\", \"area_rai\": 558382.3, \"percent\": 42.92}, {\"name\": \"ป่าดิบแล้ง\", \"area_rai\": 45923.0, \"percent\": 3.53}, {\"name\": \"ป่าทุ่ง\", \"area_rai\": 20988.6, \"percent\": 1.61}, {\"name\": \"ป่าไผ่\", \"area_rai\": 2489.2, \"percent\": 0.19}, {\"name\": \"ป่าที่ฟื้นฟูตามธรรมชาติ\", \"area_rai\": 33.2, \"percent\": 0.0}]}",
+    "forest_type_year": 2566
    }
   }
  ]
