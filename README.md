@@ -33,6 +33,11 @@
 - PM2.5 stations
 - Sensitive areas (โรงเรียน / ชุมชน / สถานีดับเพลิง)
 - Route / hillshade terrain
+- **พื้นที่อนุรักษ์ป่าไม้ + สัตว์ป่า** (เขตรักษาพันธุ์สัตว์ป่า / อุทยานแห่งชาติ / เขตห้ามล่าสัตว์ป่า /
+  ป่า-ไม่ใช่ป่า) — ข้อมูลมากับ dashboard แล้ว, คลิกพื้นที่ดูชนิดสัตว์ป่าที่พบ, มีระบบแจ้งเตือนเมื่อ
+  hotspot เข้าใกล้เขตอนุรักษ์ (ดูหัวข้อ "พื้นที่อนุรักษ์ป่าไม้" ด้านล่าง)
+- **องค์ประกอบชนิดป่า** — สถิติระดับจังหวัด (ป่าเบญจพรรณ/ป่าดิบเขา/ป่าเต็งรัง ฯลฯ) คลิกขอบเขต
+  จังหวัดดูตารางเต็ม
 
 ---
 
@@ -61,6 +66,9 @@
 | Routing | OSRM (OSM) | `https://router.project-osrm.org/route/v1/driving/` |
 | Terrain / Hillshade | AWS SRTM | tile URL ใน map style |
 | Base map | MapLibre GL JS v3.6.2 | CDN / OpenMapTiles |
+| เขตรักษาพันธุ์สัตว์ป่า / อุทยานแห่งชาติ / เขตห้ามล่าสัตว์ป่า / ป่า-ไม่ใช่ป่า | GISTDA ArcGIS Server | `https://gistdaportal.gistda.or.th/data/rest/services/L10_Forest/` |
+| ชนิดสัตว์ป่าในพื้นที่อนุรักษ์ | กรมอุทยานแห่งชาติ สัตว์ป่า และพันธุ์พืช (DNP) | `https://catalog.dnp.go.th` |
+| องค์ประกอบชนิดป่าระดับจังหวัด | กรมป่าไม้ (รายงานฉบับสมบูรณ์ ปี 2561) | รายงาน PDF หน้า 126 — hand-transcribed ไม่มี GIS ต้นทาง |
 
 ---
 
@@ -81,8 +89,21 @@ kanchanaburi_fire_dashboard/
 ├── kanchanaburi_fire_dashboard.html   ← ไฟล์หลัก (single-file app)
 ├── config.js                          ← API keys (อย่า commit ขึ้น git)
 ├── CHANGELOG.md                       ← ประวัติการพัฒนา
-└── README.md                          ← ไฟล์นี้
+├── README.md                          ← ไฟล์นี้
+├── fetch_forest.py                    ← ดึงเขตรักษาพันธุ์ฯ/อุทยานฯ/เขตห้ามล่าฯ/ป่า-ไม่ใช่ป่า (GISTDA)
+├── fetch_species.py                   ← ดึงข้อมูลสัตว์ป่าที่พบในพื้นที่อนุรักษ์ (DNP)
+├── build_forest_type_stats.py         ← สร้างสถิติองค์ประกอบชนิดป่าระดับจังหวัด
+├── kanchanaburi_wildlife_sanctuary.geojson
+├── kanchanaburi_national_park.geojson
+├── kanchanaburi_non_hunting_area.geojson
+├── kanchanaburi_forest_cover.geojson
+├── kanchanaburi_forest_type_stats.geojson
+└── kanchanaburi_species.json
 ```
+
+รัน `python fetch_forest.py && python fetch_species.py && python build_forest_type_stats.py`
+เพื่ออัปเดตข้อมูลป่าไม้/สัตว์ป่าใหม่ (ต้องใช้ `pip install requests shapely`) — ปกติไม่จำเป็นเพราะ
+ไฟล์ผลลัพธ์ commit มากับ repo แล้ว (ขอบเขตพื้นที่อนุรักษ์เปลี่ยนแปลงน้อยมาก)
 
 ---
 
