@@ -3435,6 +3435,32 @@ function speciesSummaryHTML(area){
   return '';
 }
 
+// ตารางย่อยชนิดป่า (top 4) จาก JSON string {total_rai, types:[{name,area_rai,percent}]}
+function forestTypeTableHTML(breakdownJsonStr, title){
+  if(!breakdownJsonStr) return '';
+  let bd; try{ bd=JSON.parse(breakdownJsonStr); }catch(e){ return ''; }
+  const rows=bd.types.slice(0,4).map(t=>`
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:#94a3b8">
+      <span>${escHtml(t.name)}</span><span>${t.percent}%</span></div>`).join('');
+  return `<div style="font-size:10px;margin-top:5px;border-top:1px solid #334155;padding-top:4px">
+    <b>🌳 ${title||'ชนิดป่า'}</b> <span style="color:#64748b;font-size:9px">(${bd.total_rai.toLocaleString('th-TH',{maximumFractionDigits:0})} ไร่)</span>
+    ${rows}</div>`;
+}
+
+// รายชื่ออุทยาน/เขตอื่นที่รู้จักในกลุ่ม/ภูมิภาคเดียวกัน (ไม่ผูกพิกัดเจาะจง) จาก JSON string [{name,total_rai,types}]
+function knownAreasListHTML(listJsonStr, note){
+  if(!listJsonStr) return '';
+  let list; try{ list=JSON.parse(listJsonStr); }catch(e){ return ''; }
+  if(!list.length) return '';
+  const rows=list.map(a=>{
+    const top=a.types[0];
+    return `<div style="font-size:9px;color:#94a3b8;margin-top:2px">• ${escHtml(a.name)} — ${a.total_rai.toLocaleString('th-TH',{maximumFractionDigits:0})} ไร่${top?` (${escHtml(top.name)} ${top.percent}%)`:''}</div>`;
+  }).join('');
+  return `<div style="font-size:10px;margin-top:5px;border-top:1px solid #334155;padding-top:4px">
+    <b>📍 พื้นที่ที่รู้จักในบริเวณนี้</b>${rows}
+    ${note?`<div style="font-size:9px;color:#64748b;margin-top:3px">${escHtml(note)}</div>`:''}</div>`;
+}
+
 function showForestPopup(e, layerId){
   const p=e.features[0]?.properties||{};
   const type = layerId==='wlds-sanctuary'?'wildlifeSanctuary':layerId==='nprk-park'?'nationalPark':'nonHuntingArea';
@@ -3445,6 +3471,9 @@ function showForestPopup(e, layerId){
     .setHTML(`<strong>${FOREST_TYPE_LABEL[type]}: ${escHtml(p.name||'—')}</strong>
       ${areaRai?`<div style="font-size:10px;color:#94a3b8">พื้นที่ ${areaRai}</div>`:''}
       ${p.name_note?`<div style="font-size:9px;color:#64748b;margin-top:2px">${escHtml(p.name_note)}</div>`:''}
+      ${forestTypeTableHTML(p.forest_type_breakdown, 'ชนิดป่า (DNP '+(p.forest_type_year||'')+')')}
+      ${knownAreasListHTML(p.cluster_members, 'ข้อมูล DNP ไม่มีเส้นแบ่งย่อยรายอุทยาน แสดงเฉพาะรายชื่อ+สัดส่วนชนิดป่าของแต่ละแห่ง')}
+      ${knownAreasListHTML(p.known_areas_in_region, p.known_areas_note)}
       ${speciesSummaryHTML(area)}`)
     .addTo(map);
 }

@@ -93,6 +93,7 @@ kanchanaburi_fire_dashboard/
 ├── fetch_forest.py                    ← ดึงเขตรักษาพันธุ์ฯ/อุทยานฯ/เขตห้ามล่าฯ/ป่า-ไม่ใช่ป่า (GISTDA)
 ├── fetch_species.py                   ← ดึงข้อมูลสัตว์ป่าที่พบในพื้นที่อนุรักษ์ (DNP)
 ├── build_forest_type_stats.py         ← สร้างสถิติองค์ประกอบชนิดป่าระดับจังหวัด
+├── fetch_forest_type_by_area.py       ← เติมชนิดป่าแยกรายพื้นที่อนุรักษ์ (DNP, รันหลัง fetch_forest.py)
 ├── kanchanaburi_wildlife_sanctuary.geojson
 ├── kanchanaburi_national_park.geojson
 ├── kanchanaburi_non_hunting_area.geojson
@@ -101,9 +102,10 @@ kanchanaburi_fire_dashboard/
 └── kanchanaburi_species.json
 ```
 
-รัน `python fetch_forest.py && python fetch_species.py && python build_forest_type_stats.py`
-เพื่ออัปเดตข้อมูลป่าไม้/สัตว์ป่าใหม่ (ต้องใช้ `pip install requests shapely`) — ปกติไม่จำเป็นเพราะ
-ไฟล์ผลลัพธ์ commit มากับ repo แล้ว (ขอบเขตพื้นที่อนุรักษ์เปลี่ยนแปลงน้อยมาก)
+รัน `python fetch_forest.py && python fetch_species.py && python build_forest_type_stats.py &&
+python fetch_forest_type_by_area.py` (ตามลำดับนี้) เพื่ออัปเดตข้อมูลป่าไม้/สัตว์ป่าใหม่
+(ต้องใช้ `pip install requests shapely`) — ปกติไม่จำเป็นเพราะไฟล์ผลลัพธ์ commit มากับ repo แล้ว
+(ขอบเขตพื้นที่อนุรักษ์เปลี่ยนแปลงน้อยมาก)
 
 ---
 
