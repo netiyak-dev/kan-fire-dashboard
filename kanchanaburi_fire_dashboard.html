@@ -768,6 +768,47 @@
           <button class="btn btn-gray btn-sm" style="width:100%;margin-top:4px;font-size:10px;opacity:.6" onclick="clearAgriCache()">🗑 ล้างข้อมูลเกษตร</button>
         </div>
       </div>
+
+      <!-- ─── พื้นที่อนุรักษ์ป่าไม้ + สัตว์ป่า ─── -->
+      <div class="ps">
+        <div class="st">🌲 พื้นที่อนุรักษ์ป่าไม้ (กาญจนบุรี)</div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <input type="checkbox" id="lWldsSanctuary" onchange="toggleLayer(['wlds-sanctuary-fill','wlds-sanctuary-line','wlds-sanctuary-label'],this)">
+            <label for="lWldsSanctuary"><span style="display:inline-block;width:10px;height:10px;background:#15803d;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🦌 เขตรักษาพันธุ์สัตว์ป่า</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lNprkPark" onchange="toggleLayer(['nprk-park-fill','nprk-park-line','nprk-park-label'],this)">
+            <label for="lNprkPark"><span style="display:inline-block;width:10px;height:10px;background:#0d9488;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌳 อุทยานแห่งชาติ</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lNhtaNohunt" onchange="toggleLayer(['nhta-nohunt-fill','nhta-nohunt-line','nhta-nohunt-label'],this)">
+            <label for="lNhtaNohunt"><span style="display:inline-block;width:10px;height:10px;background:#65a30d;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🚫 เขตห้ามล่าสัตว์ป่า</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lForestCover" onchange="toggleLayer(['forest-cover-fill'],this)">
+            <label for="lForestCover"><span style="display:inline-block;width:10px;height:10px;background:#166534;border-radius:2px;margin-right:4px;vertical-align:middle"></span>🌱 ป่า/ไม่ใช่ป่า (พื้นหลัง)</label>
+          </div>
+        </div>
+        <div id="forestStatus" style="font-size:10px;color:#64748b;margin-top:6px;text-align:center">กำลังโหลด...</div>
+        <div style="font-size:9px;color:#475569;margin-top:4px;line-height:1.5">
+          🐾 คลิกพื้นที่บนแผนที่เพื่อดูชนิดสัตว์ป่าที่พบ (ถ้ามีข้อมูล)<br>
+          💡 ข้อมูลมากับ dashboard แล้ว — อัปเดตใหม่ได้ด้วย <code style="background:#0f172a;padding:1px 4px;border-radius:3px;color:#93c5fd">python fetch_forest.py</code>
+          และ <code style="background:#0f172a;padding:1px 4px;border-radius:3px;color:#93c5fd">python fetch_species.py</code>
+        </div>
+      </div>
+
+      <!-- ─── สถิติองค์ประกอบชนิดป่าระดับจังหวัด ─── -->
+      <div class="ps">
+        <div class="st">📊 องค์ประกอบชนิดป่า (สถิติจังหวัด)</div>
+        <div class="toggle-row">
+          <input type="checkbox" id="lForestStats" onchange="toggleLayer(['forest-stats-fill','forest-stats-line'],this)">
+          <label for="lForestStats">🗺 แสดงขอบเขตจังหวัด (คลิกดูตารางเต็ม)</label>
+        </div>
+        <div id="forestTypeMini" style="margin-top:6px"></div>
+        <div style="font-size:9px;color:#475569;margin-top:4px">ที่มา: รายงานกรมป่าไม้ ปี 2561 หน้า 126 — สถิติระดับจังหวัด ไม่ใช่ขอบเขตย่อยเชิงพื้นที่</div>
+      </div>
+
       <div class="ps" style="display:none"><!-- legacy sensitive button placeholder -->
         <button class="btn btn-gray btn-sm" style="width:100%" onclick="fetchSensitiveAreas(true)">🔄 โหลดพื้นที่เสี่ยง (OSM)</button>
       </div>
@@ -1018,6 +1059,49 @@ map.on('load', () => {
   map.addSource('agri-farmland',  {type:'geojson',data:emptyFC()});
   map.addSource('route',     {type:'geojson',data:emptyFC()});
 
+  // ─── พื้นที่อนุรักษ์ป่าไม้ + สัตว์ป่า (เฉพาะกาญจนบุรี) ──────────
+  // วางไว้ก่อน hotspot/fire-spread/POI/agri โดยตั้งใจ เพื่อให้ชั้นข้อมูลไฟยังเด่นสุดเสมอ
+  map.addSource('wlds-sanctuary',  {type:'geojson',data:emptyFC()});
+  map.addSource('nprk-park',       {type:'geojson',data:emptyFC()});
+  map.addSource('nhta-nohunt',     {type:'geojson',data:emptyFC()});
+  map.addSource('forest-cover',    {type:'geojson',data:emptyFC()});
+  map.addSource('forest-stats',    {type:'geojson',data:emptyFC()});
+
+  // forestAreaDef: fill+line+label สำหรับ polygon พื้นที่อนุรักษ์ (แนวทางเดียวกับ agriDef)
+  const forestAreaDef = (id, src, color, opts={}) => {
+    map.addLayer({id:id+'-fill', type:'fill', source:src, layout:{visibility:'none'},
+      paint:{'fill-color':color,'fill-opacity':opts.fillOpacity??0.15}});
+    if(!opts.noLine){
+      map.addLayer({id:id+'-line', type:'line', source:src, layout:{visibility:'none'},
+        paint:{'line-color':color,'line-width':1.5,'line-opacity':0.85,
+          ...(opts.dashed?{'line-dasharray':[3,2]}:{})}});
+    }
+    if(!opts.noLabel){
+      map.addLayer({id:id+'-label', type:'symbol', source:src, minzoom:9,
+        layout:{visibility:'none',
+          'text-field':['coalesce',['get','name'],['get','for_name_t'],''],
+          'text-size':10,'text-anchor':'center','text-max-width':10,'text-allow-overlap':false},
+        paint:{'text-color':'#e2e8f0','text-halo-color':'rgba(0,0,0,.75)','text-halo-width':1.2}});
+    }
+    map.on('click', id+'-fill', e=>showForestPopup(e, id));
+    map.on('mouseenter', id+'-fill', ()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave', id+'-fill', ()=>updateCursor());
+  };
+  // ลำดับล่าง→บน: forest-cover (backdrop, ไม่มีเส้น/label) → non-hunting (ประ) → park → sanctuary
+  forestAreaDef('forest-cover',   'forest-cover',   '#166534', {fillOpacity:0.10, noLine:true, noLabel:true});
+  forestAreaDef('nhta-nohunt',    'nhta-nohunt',    '#65a30d', {dashed:true});
+  forestAreaDef('nprk-park',      'nprk-park',      '#0d9488');
+  forestAreaDef('wlds-sanctuary', 'wlds-sanctuary', '#15803d');
+  // ขอบเขตจังหวัด (สถิติชนิดป่า) — เส้นเหลืองประ ไม่มี fill ทึบ (แค่รับคลิก)
+  map.addLayer({id:'forest-stats-fill', type:'fill', source:'forest-stats',
+    layout:{visibility:'none'}, paint:{'fill-color':'#eab308','fill-opacity':0.04}});
+  map.addLayer({id:'forest-stats-line', type:'line', source:'forest-stats',
+    layout:{visibility:'none'},
+    paint:{'line-color':'#eab308','line-width':2,'line-opacity':0.8,'line-dasharray':[2,2]}});
+  map.on('click','forest-stats-fill', e=>showForestTypeStatsPopup(e));
+  map.on('mouseenter','forest-stats-fill', ()=>map.getCanvas().style.cursor='pointer');
+  map.on('mouseleave','forest-stats-fill', ()=>updateCursor());
+
   // Hotspot glow — radius scales with FRP
   map.addLayer({
     id:'hs-glow',type:'circle',source:'hotspots',
@@ -1257,6 +1341,8 @@ map.on('load', () => {
   setTimeout(()=>loadPOIAuto(), 500);
   // Auto-restore agricultural data
   setTimeout(()=>loadAgriAuto(), 800);
+  // Auto-restore พื้นที่อนุรักษ์ป่าไม้/สัตว์ป่า
+  setTimeout(()=>loadForestAuto(), 1100);
 
   // Hotspot popup
   map.on('click','hs-core',e=>{
@@ -2758,7 +2844,8 @@ function renderPM25Layer(){
 // ═══════════════════════════════════════════════════════
 //  PHASE 2 — ALERT ENGINE (Haversine + Overpass API)
 // ═══════════════════════════════════════════════════════
-const ALERT_RADII={school:5, village:3, forest:1, fireStation:2};
+const ALERT_RADII={school:5, village:3, forest:1, fireStation:2,
+  wildlifeSanctuary:2, nationalPark:1.5, nonHuntingArea:1};
 let sensitiveAreas=[];
 let activeAlerts=[];
 
@@ -3084,9 +3171,12 @@ async function fetchSensitiveAreas(force=false){
   }
 }
 
+// หมายเหตุ: activeAlerts มี 2 แหล่งป้อนข้อมูล — sensitiveAreas (ฟังก์ชันนี้) และ
+// forestAreas (checkForestAlerts()) แต่ละฟังก์ชันจึงต้อง "แทนที่เฉพาะประเภทของตัวเอง"
+// ไม่ reassign ทั้งก้อน ไม่งั้นใครรันทีหลังจะล้างผลของอีกฝ่ายทิ้ง
+const SENSITIVE_ALERT_TYPES=['school','village','fireStation'];
 function checkAlerts(){
   if(!sensitiveAreas.length) return;
-  const typeLabel={school:'🏫 โรงเรียน',village:'🏘 ชุมชน',forest:'🌲 ป่าอนุรักษ์',fireStation:'🚒 สถานีดับเพลิง'};
   const candidates=[];
   hsFeatures.forEach(hs=>{
     const [hLon,hLat]=hs.geometry.coordinates;
@@ -3102,7 +3192,9 @@ function checkAlerts(){
     const key=`${c.area.type}_${c.area.name}`;
     if(!seen.has(key)||+c.dist<+seen.get(key).dist) seen.set(key,c);
   });
-  activeAlerts=[...seen.values()].sort((a,b)=>+a.dist-+b.dist);
+  const sensitiveAlerts=[...seen.values()];
+  activeAlerts=[...activeAlerts.filter(a=>!SENSITIVE_ALERT_TYPES.includes(a.area.type)), ...sensitiveAlerts]
+    .sort((a,b)=>+a.dist-+b.dist);
   renderAlertPanel();
 }
 
@@ -3155,7 +3247,7 @@ function renderAlertPanel(){
     list.innerHTML='<div class="alert-ok">✅ ไม่มีจุดความร้อนใกล้พื้นที่เสี่ยง</div>';
     return;
   }
-  const typeLabel={school:'🏫 โรงเรียน',village:'🏘 ชุมชน',forest:'🌲 ป่าอนุรักษ์',fireStation:'🚒 สถานีดับเพลิง'};
+  const typeLabel={school:'🏫 โรงเรียน',village:'🏘 ชุมชน',forest:'🌲 ป่าอนุรักษ์',fireStation:'🚒 สถานีดับเพลิง',...FOREST_TYPE_LABEL};
   list.innerHTML=activeAlerts.slice(0,10).map(a=>`
     <div class="alert-item" onclick="map.flyTo({center:[${a.area.lon},${a.area.lat}],zoom:12})">
       <div class="alert-type">${typeLabel[a.area.type]||'⚠️ พื้นที่'}: ${a.area.name}</div>
@@ -3174,6 +3266,212 @@ function renderSensitiveLayer(){
     properties:{type:a.type,name:a.name}
   }));
   map.getSource('sensitive').setData({type:'FeatureCollection',features});
+}
+
+// ═══════════════════════════════════════════════════════
+//  FOREST / WILDLIFE — พื้นที่อนุรักษ์ป่าไม้ + สัตว์ป่า (เฉพาะกาญจนบุรี)
+//  ไฟล์มาจาก fetch_forest.py / fetch_species.py / build_forest_type_stats.py
+//  ตั้งใจแยก forestAreas ออกจาก sensitiveAreas เพราะ fetchSensitiveAreas()
+//  reassign array ทั้งก้อนทุกครั้ง (ไม่ append) — ถ้ายัดรวมกันจะถูกล้างทิ้งได้
+// ═══════════════════════════════════════════════════════
+let forestAreas=[];            // {type,name,name_key,lat,lon,geometry} — sanctuary/park/non-hunting เท่านั้น
+let speciesData=null;          // kanchanaburi_species.json
+let forestTypeStatsFeature=null; // kanchanaburi_forest_type_stats.geojson (1 feature)
+const FOREST_TYPE_LABEL={wildlifeSanctuary:'🦌 เขตรักษาพันธุ์สัตว์ป่า', nationalPark:'🌳 อุทยานแห่งชาติ', nonHuntingArea:'🚫 เขตห้ามล่าสัตว์ป่า'};
+const FOREST_FILE_MAP={
+  wildlifeSanctuary:{file:'kanchanaburi_wildlife_sanctuary.geojson', src:'wlds-sanctuary', chk:'lWldsSanctuary'},
+  nationalPark:     {file:'kanchanaburi_national_park.geojson',      src:'nprk-park',      chk:'lNprkPark'},
+  nonHuntingArea:   {file:'kanchanaburi_non_hunting_area.geojson',   src:'nhta-nohunt',    chk:'lNhtaNohunt'},
+};
+
+// ── ระยะจากจุด (hotspot) ถึง polygon (พื้นที่อนุรักษ์) — 0 ถ้าอยู่ข้างใน ──
+// (haversineDist เดิมทำได้แค่จุดต่อจุด — พื้นที่อนุรักษ์เป็น polygon จึงต้องเช็ค
+//  point-in-polygon + ระยะถึงขอบใกล้สุดเพิ่ม)
+function pointInPolygon(lon, lat, geom){
+  function inRing(ring){
+    let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const xi=ring[i][0], yi=ring[i][1], xj=ring[j][0], yj=ring[j][1];
+      if(((yi>lat)!==(yj>lat)) && (lon < (xj-xi)*(lat-yi)/(yj-yi)+xi)) inside=!inside;
+    }
+    return inside;
+  }
+  function inPoly(coords){
+    if(!coords.length || !inRing(coords[0])) return false;
+    for(let h=1; h<coords.length; h++) if(inRing(coords[h])) return false; // อยู่ใน hole
+    return true;
+  }
+  if(geom.type==='Polygon') return inPoly(geom.coordinates);
+  if(geom.type==='MultiPolygon') return geom.coordinates.some(inPoly);
+  return false;
+}
+function distPointToSegKm(lon,lat, x1,y1,x2,y2, kmLat,kmLon){
+  const px=lon*kmLon, py=lat*kmLat, ax=x1*kmLon, ay=y1*kmLat, bx=x2*kmLon, by=y2*kmLat;
+  const dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy;
+  let t = len2>0 ? ((px-ax)*dx+(py-ay)*dy)/len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+function distToPolygonKm(lon, lat, geom){
+  if(pointInPolygon(lon, lat, geom)) return 0;
+  const kmLat=110.574, kmLon=111.320*Math.cos(lat*Math.PI/180);
+  let min=Infinity;
+  const parts = geom.type==='MultiPolygon' ? geom.coordinates : [geom.coordinates];
+  parts.forEach(rings=>rings.forEach(ring=>{
+    for(let i=0;i<ring.length-1;i++){
+      const d=distPointToSegKm(lon,lat, ring[i][0],ring[i][1], ring[i+1][0],ring[i+1][1], kmLat,kmLon);
+      if(d<min) min=d;
+    }
+  }));
+  return min;
+}
+
+async function loadForestAuto(){
+  const status=el('forestStatus');
+  // ป่า/ไม่ใช่ป่า — backdrop อ้างอิงเฉยๆ ไม่เข้า forestAreas/alert (ไม่ใช่เขตอนุรักษ์)
+  try{
+    const r=await fetch('./kanchanaburi_forest_cover.geojson');
+    if(r.ok) map.getSource('forest-cover')?.setData(await r.json());
+  }catch(e){ console.warn('[FOREST] cover:',e.message); }
+
+  // สถิติองค์ประกอบชนิดป่าระดับจังหวัด
+  try{
+    const r=await fetch('./kanchanaburi_forest_type_stats.geojson');
+    if(r.ok){
+      const gj=await r.json();
+      forestTypeStatsFeature=gj.features?.[0]||null;
+      map.getSource('forest-stats')?.setData(gj);
+      if(forestTypeStatsFeature){
+        ['forest-stats-fill','forest-stats-line'].forEach(id=>map.setLayoutProperty(id,'visibility','visible'));
+        if(el('lForestStats')) el('lForestStats').checked=true;
+        renderForestTypeMini();
+      }
+    }
+  }catch(e){ console.warn('[FOREST] stats:',e.message); }
+
+  // สัตว์ป่า — เชื่อมด้วย name_key ตอนเปิด popup (ไม่ต้องรอที่นี่)
+  try{
+    const r=await fetch('./kanchanaburi_species.json');
+    if(r.ok) speciesData=await r.json();
+  }catch(e){ console.warn('[FOREST] species:',e.message); }
+
+  // พื้นที่อนุรักษ์ 3 ชนิด
+  let total=0;
+  for(const [type,meta] of Object.entries(FOREST_FILE_MAP)){
+    try{
+      const r=await fetch('./'+meta.file);
+      if(!r.ok) continue;
+      const gj=await r.json();
+      map.getSource(meta.src)?.setData(gj);
+      (gj.features||[]).forEach(f=>{
+        forestAreas.push({
+          type, name:f.properties?.name||f.properties?.for_name_t||'',
+          name_key:f.properties?.name_key||f.properties?.for_name_t||'',
+          lat:f.properties?.centroid_lat, lon:f.properties?.centroid_lon,
+          geometry:f.geometry,
+        });
+      });
+      total+=gj.features?.length||0;
+      [meta.src+'-fill',meta.src+'-line',meta.src+'-label'].forEach(id=>{
+        if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible');
+      });
+      if(el(meta.chk)) el(meta.chk).checked=true;
+    }catch(e){ console.warn('[FOREST]',type,e.message); }
+  }
+  if(status) status.textContent = total
+    ? `✅ โหลดแล้ว ${total} พื้นที่คุ้มครอง`
+    : '⚠️ ยังไม่มีข้อมูล — รัน python fetch_forest.py แล้ววางไฟล์ในโฟลเดอร์เดียวกัน';
+  if(hsFeatures.length) checkForestAlerts();
+}
+
+function renderForestTypeMini(){
+  const el2=el('forestTypeMini');
+  if(!el2||!forestTypeStatsFeature) return;
+  const types=JSON.parse(forestTypeStatsFeature.properties.types_json||'[]');
+  const top=types.slice(0,4);
+  el2.innerHTML=top.map(t=>`
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;padding:1px 0">
+      <span>${escHtml(t.name)}</span><span>${t.percent}%</span>
+    </div>`).join('');
+}
+
+function showForestTypeStatsPopup(e){
+  if(!forestTypeStatsFeature) return;
+  const p=forestTypeStatsFeature.properties;
+  const types=JSON.parse(p.types_json||'[]');
+  const rows=types.map(t=>`
+    <tr><td>${escHtml(t.name)}</td><td style="text-align:right">${(+t.area_rai).toLocaleString('th-TH',{maximumFractionDigits:0})}</td>
+      <td style="text-align:right">${t.percent}%</td></tr>`).join('');
+  new maplibregl.Popup({closeButton:true,maxWidth:'280px'})
+    .setLngLat(e.lngLat)
+    .setHTML(`<strong>📊 องค์ประกอบชนิดป่า จ.${escHtml(p.province)}</strong>
+      <div style="font-size:9px;color:#64748b;margin:3px 0">ปีสำรวจ ${escHtml(p.survey_year)} · พื้นที่ป่ารวม ${(+p.total_forest_rai).toLocaleString('th-TH',{maximumFractionDigits:0})} ไร่ (${p.total_forest_percent}%)</div>
+      <table style="font-size:10px;border-collapse:collapse;width:100%;max-height:200px">
+        <thead><tr style="color:#64748b"><th style="text-align:left">ชนิดป่า</th><th style="text-align:right">ไร่</th><th style="text-align:right">%</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="font-size:9px;color:#64748b;margin-top:4px;line-height:1.4">${escHtml(p.accuracy_caveat)}</div>
+      <div style="font-size:9px;color:#475569;margin-top:2px">ที่มา: <a href="${p.source_pdf}" target="_blank" style="color:#60a5fa">รายงานกรมป่าไม้ หน้า ${p.source_page}</a></div>`)
+    .addTo(map);
+}
+
+function speciesSummaryHTML(area){
+  if(!speciesData) return '';
+  if(area.type==='wildlifeSanctuary'){
+    const s=speciesData.sanctuaries?.[area.name_key];
+    if(!s) return '<div style="font-size:9px;color:#64748b;margin-top:4px">ไม่มีข้อมูลสัตว์ป่าสำหรับพื้นที่นี้</div>';
+    if(area.name_key==='ทุ่งใหญ่นเรศวร'){
+      return `<div style="font-size:10px;margin-top:5px;border-top:1px solid #334155;padding-top:4px">
+        <b>🐾 ความหลากชนิดสัตว์ป่า</b><br>
+        ด้านตะวันออก: 🦌${s.east.mammals} 🦜${s.east.birds} 🦎${s.east.reptiles} 🐸${s.east.amphibians} ชนิด<br>
+        ด้านตะวันตก: 🦌${s.west.mammals} 🦜${s.west.birds} 🦎${s.west.reptiles} 🐸${s.west.amphibians} ชนิด
+        <div style="font-size:9px;color:#64748b;margin-top:2px">${escHtml(s.note||'')}</div></div>`;
+    }
+    return `<div style="font-size:10px;margin-top:5px;border-top:1px solid #334155;padding-top:4px">
+      <b>🐾 ความหลากชนิดสัตว์ป่า</b><br>
+      🦌 เลี้ยงลูกด้วยนม ${s.mammals} · 🦜 นก ${s.birds} · 🦎 เลื้อยคลาน ${s.reptiles} · 🐸 สะเทินน้ำสะเทินบก ${s.amphibians} ชนิด
+      <div style="font-size:9px;color:#64748b;margin-top:2px">${escHtml(s.note||'')}</div></div>`;
+  }
+  return '';
+}
+
+function showForestPopup(e, layerId){
+  const p=e.features[0]?.properties||{};
+  const type = layerId==='wlds-sanctuary'?'wildlifeSanctuary':layerId==='nprk-park'?'nationalPark':'nonHuntingArea';
+  const area = forestAreas.find(a=>a.type===type && (a.name===p.name||a.name_key===p.name_key)) || {type, name_key:p.name_key||p.name};
+  const areaRai = p.area_rai_calc ? (+p.area_rai_calc).toLocaleString('th-TH',{maximumFractionDigits:0})+' ไร่' : (p.area_rai?(+p.area_rai).toLocaleString('th-TH',{maximumFractionDigits:0})+' ไร่':'');
+  new maplibregl.Popup({closeButton:true,maxWidth:'260px'})
+    .setLngLat(e.lngLat)
+    .setHTML(`<strong>${FOREST_TYPE_LABEL[type]}: ${escHtml(p.name||'—')}</strong>
+      ${areaRai?`<div style="font-size:10px;color:#94a3b8">พื้นที่ ${areaRai}</div>`:''}
+      ${p.name_note?`<div style="font-size:9px;color:#64748b;margin-top:2px">${escHtml(p.name_note)}</div>`:''}
+      ${speciesSummaryHTML(area)}`)
+    .addTo(map);
+}
+
+// ── ผูกเข้าระบบแจ้งเตือน (แยก array จาก sensitiveAreas โดยตั้งใจ — ดูหมายเหตุด้านบน) ──
+const FOREST_ALERT_TYPES=['wildlifeSanctuary','nationalPark','nonHuntingArea'];
+function checkForestAlerts(){
+  if(!forestAreas.length) return;
+  const candidates=[];
+  hsFeatures.forEach(hs=>{
+    const [hLon,hLat]=hs.geometry.coordinates;
+    forestAreas.forEach(area=>{
+      if(!area.geometry) return;
+      const dist=distToPolygonKm(hLon,hLat,area.geometry);
+      const threshold=ALERT_RADII[area.type]||2;
+      if(dist<=threshold) candidates.push({area,dist:dist.toFixed(2)});
+    });
+  });
+  const seen=new Map();
+  candidates.forEach(c=>{
+    const key=`${c.area.type}_${c.area.name}`;
+    if(!seen.has(key)||+c.dist<+seen.get(key).dist) seen.set(key,c);
+  });
+  const forestAlerts=[...seen.values()];
+  activeAlerts=[...activeAlerts.filter(a=>!FOREST_ALERT_TYPES.includes(a.area.type)), ...forestAlerts]
+    .sort((a,b)=>+a.dist-+b.dist);
+  renderAlertPanel();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3541,6 +3839,7 @@ const _origPushHS=pushHotspotData;
 pushHotspotData=function(){
   _origPushHS();
   if(sensitiveAreas.length) checkAlerts();
+  if(forestAreas.length) checkForestAlerts();  // เขตอนุรักษ์ป่าไม้/สัตว์ป่า
   checkWatchAlerts();   // จุดเฝ้าระวังไม่ต้องรอโหลดพื้นที่เสี่ยง
   logHotspots();        // บันทึกจุดใหม่ทุกจุดเพื่อรายงานรายวัน
 };
