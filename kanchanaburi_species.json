@@ -1,0 +1,1435 @@
+{
+ "_meta": {
+  "description": "ข้อมูลสัตว์ป่าที่พบในพื้นที่อนุรักษ์ กาญจนบุรี — คีย์หลักตรงกับ name_key ของ kanchanaburi_wildlife_sanctuary.geojson (ผูกตรงตามชื่อ)",
+  "source": "catalog.dnp.go.th (กรมอุทยานแห่งชาติ สัตว์ป่า และพันธุ์พืช)"
+ },
+ "sanctuaries": {
+  "สลักพระ": {
+   "source_pdf": "https://catalog.dnp.go.th/dataset/ae030213-bc63-49e6-8661-e961afb4b887/resource/ab021bb8-e51d-48b6-93db-6957a73f3e0f/download/8.-.pdf",
+   "mammals": 63,
+   "birds": 191,
+   "reptiles": 39,
+   "amphibians": 18,
+   "note": "ข้อมูลจากแผนแม่บทเขตรักษาพันธุ์สัตว์ป่าสลักพระ (สถาบันวิจัยวิทยาศาสตร์และเทคโนโลยีแห่งประเทศไทย, 2543)"
+  },
+  "ห้วยขาแข้ง": {
+   "source_pdf": "https://catalog.dnp.go.th/dataset/ae030213-bc63-49e6-8661-e961afb4b887/resource/1df35a72-e47a-4acb-bc75-e388aad61385/download/6.-.pdf",
+   "mammals": 85,
+   "birds": 472,
+   "reptiles": 104,
+   "amphibians": 49,
+   "note": "มรดกโลกทางธรรมชาติ (ร่วมกับทุ่งใหญ่นเรศวร) — ความหลากหลายทางชีวภาพสูงที่สุดแห่งหนึ่งในเอเชียตะวันออกเฉียงใต้"
+  },
+  "ทุ่งใหญ่นเรศวร": {
+   "source_pdf_east": "https://catalog.dnp.go.th/dataset/ae030213-bc63-49e6-8661-e961afb4b887/resource/3092e9f8-6984-44b9-91cf-63dae6d91dd0/download/9.-.pdf",
+   "source_pdf_west": "https://catalog.dnp.go.th/dataset/ae030213-bc63-49e6-8661-e961afb4b887/resource/16d45a89-2133-4d4f-8ae5-37c26915f092/download/10.-.pdf",
+   "east": {
+    "mammals": 82,
+    "birds": 314,
+    "reptiles": 74,
+    "amphibians": 45
+   },
+   "west": {
+    "mammals": 69,
+    "birds": 308,
+    "reptiles": 49,
+    "amphibians": 15
+   },
+   "note": "มรดกโลกทางธรรมชาติ — แบ่งเป็นด้านตะวันออก/ตะวันตก คนละหน่วยจัดการ ตัวเลขจึงแยกกัน (ไม่รวมเพราะสัตว์ซ้ำกันได้)"
+  },
+  "อุ้มผาง": {
+   "source_pdf": "https://catalog.dnp.go.th/dataset/ae030213-bc63-49e6-8661-e961afb4b887/resource/f992a1a7-4caa-4b20-9a2d-05d92e481178/download/12.-.pdf",
+   "mammals": 56,
+   "birds": 339,
+   "reptiles": 78,
+   "amphibians": 56,
+   "note": "ข้อมูลจากการสำรวจรวม 4 กลุ่มสัตว์มีกระดูกสันหลัง"
+  }
+ },
+ "national_park_supplementary": {
+  "name": "อุทยานแห่งชาติเฉลิมรัตนโกสินทร์",
+  "note": "ข้อมูลนี้เป็นข้อมูลเสริมระดับอุทยาน ไม่ได้ผูกกับ polygon feature เจาะจงใน kanchanaburi_national_park.geojson เพราะไฟล์ GIS ต้นทางไม่มีชื่อเฉพาะรายอุทยาน (ดูหมายเหตุใน fetch_forest.py Phase B)",
+  "species_count": 197,
+  "species": [
+   {
+    "common_th": "กบหนอง",
+    "sci": "Fejervarya limnocharis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กบอ่องใหญ่",
+    "sci": "Rana nigrovittata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระจงเล็ก",
+    "sci": "Tragulus juvanicus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระจ้อน",
+    "sci": "Menetes berdmorei",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระต่ายป่า",
+    "sci": "Lepus peguensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระแตใต้",
+    "sci": "Tupaia glis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระรอกบินแก้มแดง",
+    "sci": "Hylopetes spadiceus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระรอกปลายหางดำ",
+    "sci": "Callosciurus caniceps",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กระรอกหลากสี",
+    "sci": "Callosciurus finlaysoni",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กวางป่า",
+    "sci": "Cervus unicolor",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กิ้งก่าแก้ว",
+    "sci": "Calotes emma",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กิ้งก่าเขาหนามสั้น",
+    "sci": "Acanthosaura crucigera",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กิ้งก่าบินปีกส้ม",
+    "sci": "Draco maculatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "กิ้งก่าหัวแดง",
+    "sci": "Calotes versicolor",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เก้ง",
+    "sci": "Muntiacus muntjak",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ไก่ป่า",
+    "sci": "Gallus gallus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ไก่ฟ้าหลังเทา",
+    "sci": "Lophura leucomelanos",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เขียดจะนา",
+    "sci": "Occidozyga lima",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เขียดตะปาด",
+    "sci": "Polypedates mutus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เขียดหลังปุ่ม",
+    "sci": "Occidozyga magnapustulos",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "คัดคูมมรกต",
+    "sci": "Chrysococcyx maculatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "คางคกบ้าน",
+    "sci": "Bufo melanostictus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "คางคกหัวราบ",
+    "sci": "Bufo macrotis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวขอบหูขาวกลาง",
+    "sci": "Cynopterus sphinx",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวบัวฟันรี",
+    "sci": "Rousettus leschenaulti",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวมงกุฎปลอมเล็ก",
+    "sci": "Rhinolophuss coelophyllus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวมงกุฎปลอมใหญ่",
+    "sci": "Rhinolophuss shameli",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวเล็บกุด",
+    "sci": "Eonycteris spelaea",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ค้างคาวหน้ายักษ์ทศกรรณ",
+    "sci": "Hipposideros armiger",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูเขียวกาบหมาก",
+    "sci": "Gonyosoma prasina",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูเขียวหางไหม้ท้องเหลือง",
+    "sci": "Trimeresurus albolabris",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูจงอาง",
+    "sci": "Ophiophagus hanhah",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูทางมะพร้าวลายขีด",
+    "sci": "Elaphe radiata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูลายสาบคอแดง",
+    "sci": "Rhabdophis subminiatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูหลาม",
+    "sci": "Python molurus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "งูเหลือม",
+    "sci": "Python reticulatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จงโคร่ง",
+    "sci": "Bufo asper",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งจกหางแบน",
+    "sci": "Cosymbotus platyurus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งจกหางเรียบ",
+    "sci": "Hemedactylus garnotii",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งจกหางหนาม",
+    "sci": "Hemedactylus frenatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งเหลนบ้าน",
+    "sci": "Mabuya multifasciata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งเหลนภูเขาเกล็ดเรียบ",
+    "sci": "Sphenomorphus maculatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งเหลนเรียวท้องเหลือง",
+    "sci": "Riopa bowringii",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "จิ้งเหลนหลากลาย",
+    "sci": "Mabuya macularia",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ชะนีธรรมดา",
+    "sci": "Hylobates lar",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ชะมดเช็ด",
+    "sci": "Viveerricula indica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ช้างป่า",
+    "sci": "",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ตะกวด",
+    "sci": "Varanus bangalensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ตุ๊กแกบ้าน",
+    "sci": "Gekko gecko",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกก",
+    "sci": "Buceros bicornis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจอกตาล",
+    "sci": "Passer flaveolus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจอกบ้าน",
+    "sci": "Passer montanus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิ๊ดขั้วโลกเหนือ",
+    "sci": "Phylloscopus borealis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิ๊ดปากหนา",
+    "sci": "Phylloscopus schwarzi",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิ๊ดสีคล้ำ",
+    "sci": "Phylloscopus fuscatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิบคอดำ",
+    "sci": "Orthotomus atrogularis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิบธรรมดา",
+    "sci": "Orthotomus sutorius",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระจิบหญ้าสีข้างแดง",
+    "sci": "Prinia rufescens",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระติ๊ดตะโพกขาว",
+    "sci": "Amandava striata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระเต็นน้อยธรรมดา",
+    "sci": "Alcedo atthis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระเต็นอกขาว",
+    "sci": "Halcyon smyrnensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระทาดงแข้งเขียว",
+    "sci": "Arborophila charltonii",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกระเบื้องคอขาว",
+    "sci": "Monticola gularis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกวัก",
+    "sci": "Amaurornis phoenicurus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกะปูดเล็ก",
+    "sci": "Centropus bengalensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกะปูดใหญ่",
+    "sci": "Centropus sinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกะรางหัวหงอก",
+    "sci": "Garrulax leucolophus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกางเขนดง",
+    "sci": "Copsychus malabaricus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกางเขนน้ำหลังเทา",
+    "sci": "Enicurus schistaceus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกางเขนบ้าน",
+    "sci": "Copsychus saularis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกินปลีหางยาวคอดำ",
+    "sci": "Arachnothera saturata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกกินแมลงอกเหลือง",
+    "sci": "Macronous gularis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแก๊ก",
+    "sci": "Anthracoceros albirostris",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขมิ้นท้ายทอยดำ",
+    "sci": "Oriolus chinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขมิ้นท้ายทอยดำ",
+    "sci": "Oriolus chinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขมิ้นน้อยธรรมดา",
+    "sci": "Aegithina tiphia",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขมิ้นน้อยปีกสีเรียบ",
+    "sci": "Aegithina lafresnayei",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขี้เถ้าใหญ่",
+    "sci": "Coracina macei",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกขุนแผนอกสีส้ม",
+    "sci": "Harpactes oreskios",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขาเขียว",
+    "sci": "Chalcophaps indica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขาชวา",
+    "sci": "Geopelia striata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขาเปล้า",
+    "sci": "Treron curvirostra",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขาใหญ่",
+    "sci": "Streptopelia chinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขียวก้านตองท้องสีส้ม",
+    "sci": "Chloropsis hardwickii",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขียวก้านตองปีกสีฟ้า",
+    "sci": "Chloropsis cochinchinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขียวก้านตองหน้าผากสีทอง",
+    "sci": "Chloropsis aurifrons",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเขียวคราม",
+    "sci": "Irena puella",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแขกเต้า",
+    "sci": "Psittacula alexandri",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกคุ่มอกลาย",
+    "sci": "Turnix suscitator",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเค้ากู่",
+    "sci": "Otus bakkamoena",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเค้าโมง",
+    "sci": "Glaucidium cuculoides",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเค้าหูยาวเล็ก",
+    "sci": "Otus sunia",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจับแมลงคอแดง",
+    "sci": "Ficedula parva",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจับแมลงสีน้ำตาล",
+    "sci": "Muscicapa dauurica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจับแมลงหัวเทา",
+    "sci": "Culcicicapa ceyloneysis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจับแมลงอกสีเนื้อ",
+    "sci": "Rhinomyias olivacea",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจาบคาเล็ก",
+    "sci": "Merops orientalis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจาบคาหัวเขียว",
+    "sci": "Merops philippinus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกจาบดินอกลาย",
+    "sci": "Pellorneum ruficeps",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเฉี่ยวบุ้งใหญ่",
+    "sci": "Coracina melaschistos",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแซงแซวปากกา",
+    "sci": "Dicrurus annectans",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแซงแซวเล็กเหลือบ",
+    "sci": "Dicrurus aeneus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแซงแซวหงอนขน",
+    "sci": "Dicrurus hottentottus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแซงแซวหางบ่วงใหญ่",
+    "sci": "Dicrurus paradiseus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแซงแซวหางปลา",
+    "sci": "Dicrurus macrocerucus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกตบยุงเล็ก",
+    "sci": "Caprimulgus asiaticus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกตะขาบทุ่ง",
+    "sci": "Coracias benghalensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกตั้งล้อ",
+    "sci": "Megalaima virens",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกตีทอง",
+    "sci": "Megalaima haemacephala",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกนางแอ่นบ้าน",
+    "sci": "Hirundo rustica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกบั้งรอกใหญ่",
+    "sci": "Phaenicophaeus tristis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดคอลาย",
+    "sci": "Pycnonotus finlaysoni",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดทอง",
+    "sci": "Pycnonotus atriceps",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดสวน",
+    "sci": "Pycnonotus banfordi",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดสีขีเถ้า",
+    "sci": "Hemixos flavala",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดหัวโขน",
+    "sci": "Pycnonotus jocosus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดหัวสีเขม่า",
+    "sci": "Pycnonotus aurigaster",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดเหลืองหัวจุก",
+    "sci": "Pycnonotus melanicterus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดโอ่งท้องสีน้ำตาล",
+    "sci": "Alophoixus ochraceus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกปรอดโอ่งหน้าผากเทา",
+    "sci": "Alophoixus flaveolus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกพญาปากกว้างหางยาว",
+    "sci": "Psarisomus dalhousiae",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกพญาไฟสีกุหลาบ",
+    "sci": "Pericrocotus roseus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกพญาไฟสีเทา",
+    "sci": "Pericrocotus divaricatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกพญาไฟใหญ่",
+    "sci": "Pericrocotus flammeus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกพิราบ",
+    "sci": "Columba livia",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกโพระดกคอสีฟ้า",
+    "sci": "Megalaima asiatica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกโพระดกธรรมดา",
+    "sci": "Megalaima lineata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกโพระดกหูเขียว",
+    "sci": "Megalaima faiostricta",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกยางกรอกพันธุ์จีน",
+    "sci": "Ardeola bacchus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกยางเขียว",
+    "sci": "Butorides striatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกลุมพู",
+    "sci": "Ducula aenea",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกสีชมพูสวน",
+    "sci": "Dicaeum cruentatum",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแสก",
+    "sci": "Tyto alba",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกหัวขวานด่างแคระ",
+    "sci": "Dendrocopos canicapillus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกหัวขวานสามนิ้วหลังทอง",
+    "sci": "Dinopium javanense",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกหัวขวานสีตาล",
+    "sci": "Celeus brachyurus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกหัวขวานสี่นิ้วหลังทอง",
+    "sci": "Chrysocolaptes lucidus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกอีเสือสีน้ำตาล",
+    "sci": "Lanius cristatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเอี้ยงถ้ำ",
+    "sci": "Myiophonus caeruleus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกเอี้ยงสาลิกา",
+    "sci": "Acridotheres tristis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแอ่นตาล",
+    "sci": "Cypsiurus balasinensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแอ่นบ้าน",
+    "sci": "Apus affinis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นกแอ่นใหญ่หัวตาขาว",
+    "sci": "Hirundapus giganteus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "นากเล็กเล็บสั้น",
+    "sci": "Aonyx cinerea",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาค้อ",
+    "sci": "Schistura waltoni",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาจาด",
+    "sci": "Hypsibarbus suvattii",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาช่อนงูเห่า",
+    "sci": "Channa marulius",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาซิว",
+    "sci": "Rasbora bankanensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาซิวใบไผ่",
+    "sci": "Danio maetangensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาดุกด้าน",
+    "sci": "Clarias batrachus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาตะโกกหน้าสั้น",
+    "sci": "Albulichthys albuloides",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาบู่น้ำตกแม่กลอง",
+    "sci": "Rhinogobius sp. 2",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาพลวงถ้ำ",
+    "sci": "Neolissocheilus subterraneus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลายี่สก",
+    "sci": "Probarbus jullieni",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาเวียน",
+    "sci": "Tor spp.",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาไส้ตัน",
+    "sci": "Cyclocheilicthys lagleri",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาหลด",
+    "sci": "Macrognathus meklongensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาไหลบึง",
+    "sci": "Macrotrema caligans",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ปลาอีดูด",
+    "sci": "Gyrinocheilus pennocki",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "พญากระรอกดำ",
+    "sci": "Ratufa bicolor",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "พญากระรอกบินหูขาว",
+    "sci": "Petaurista pefaursta",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "พังพอนเล็ก",
+    "sci": "Herpestes javanicus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เม่นเล็กหางพวง",
+    "sci": "Atherurua macrourus :1",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เม่นใหญ่",
+    "sci": "Hystrix brachyura",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "แมวดาว",
+    "sci": "Prionailurus bengalensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "แย้ใต้",
+    "sci": "Leiolepis belliana",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ลิงกัง",
+    "sci": "Macaca nemestrina",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "ลิงลม",
+    "sci": "Nycticebus coucang",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เลียงผา",
+    "sci": "Naemorhedus sumatraensis",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "วัวแดง",
+    "sci": "Bos Javanicus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เสือโคร่ง",
+    "sci": "Panthera tigris",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เสือดาว",
+    "sci": "Panthera pardus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เสือปลา",
+    "sci": "Prionailurus viverinus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เสือลายเมฆ",
+    "sci": "Pardofeis nebulosa",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หนท้องขาว",
+    "sci": "Rattus ruttus :1",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หนูพุกใหญ่",
+    "sci": "Bandicota indica",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หนูฟานเหลือง",
+    "sci": "Maxomys surifer",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หนูหวาย",
+    "sci": "Leopoldamys sabanus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หมาใน",
+    "sci": "Cuon alpinus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หมาไม้",
+    "sci": "Martes flavigula",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หมีขอ",
+    "sci": "Arctictis binturong",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หมีหมา",
+    "sci": "Ursus malayanus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "หมูป่า",
+    "sci": "Sus scrofa",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เหยี่ยวต่างสี",
+    "sci": "Spizaetus cirrhatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เหยี่ยวนกกระจอกเล็ก",
+    "sci": "Accipiter virgatus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เหยี่ยวรุ้ง",
+    "sci": "Spilornis cheela",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "เหี้ย",
+    "sci": "Varanus salvator",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อ้นเล็ก",
+    "sci": "Cannomys badius",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อีเห็นข้างลาย",
+    "sci": "Paradoxurus hermaphroditus",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อีเห็นหน้าขาว",
+    "sci": "Paguma larvata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งกรายตาเหลือง",
+    "sci": "Leptobrachium hendricksoni",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งขาคำ",
+    "sci": "Microhyla pulchra",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งจิ๋วสีส้ม",
+    "sci": "Microhyla ornata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งน้ำเต้า",
+    "sci": "Microhyla ornata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งแม่หนาว",
+    "sci": "Microhyla berdmorei",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งลาย",
+    "sci": "Calluella guttulata",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   },
+   {
+    "common_th": "อึ่งอ่างบ้าน",
+    "sci": "Kaloula pulchra",
+    "family": "",
+    "iucn": "",
+    "cites": ""
+   }
+  ]
+ }
+}
