@@ -326,6 +326,9 @@
       <button class="tool-btn admin-only" id="toolWatch" onclick="setTool('watch')" title="วางจุดเฝ้าระวัง">👁
         <span class="tip">จุดเฝ้าระวัง</span>
       </button>
+      <button class="tool-btn admin-only" id="toolElephant" onclick="setTool('elephant')" title="วางจุดพบช้าง">🐘
+        <span class="tip">จุดพบช้าง</span>
+      </button>
       <div class="tool-separator admin-only"></div>
       <button class="tool-btn admin-only" onclick="clearPlaced()" title="ล้างทั้งหมด">🗑
         <span class="tip">ล้างทั้งหมด</span>
@@ -577,6 +580,31 @@
           </div>
         </div>
         <button class="btn btn-red" style="width:100%;padding:7px" onclick="addManualHotspot()">🔥 เพิ่มจุดความร้อน</button>
+      </div>
+
+      <!-- Elephant sighting input form -->
+      <div class="plan-section">
+        <div class="plan-title">🐘 เพิ่มจุดพบช้าง</div>
+        <div class="mode-indicator show">
+          💡 เลือกเครื่องมือ 🐘 แล้วคลิกบนแผนที่ — หรือกรอกพิกัดในช่องละติจูด/ลองจิจูดด้านบนแล้วกดปุ่มด้านล่าง
+        </div>
+        <div class="form-grid">
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">จำนวนช้าง (ตัว)</label>
+            <input class="form-input" id="inElephantCount" type="number" min="1" value="1" style="font-size:11px">
+          </div>
+          <div>
+            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">สถานะ/เหตุการณ์</label>
+            <select class="form-input" id="inElephantStatus" style="font-size:11px">
+              <option>พบเห็นทั่วไป</option>
+              <option>ข้ามถนน</option>
+              <option>เข้าใกล้ชุมชน</option>
+              <option>ทำลายพืชผล/ทรัพย์สิน</option>
+              <option>บาดเจ็บ/อุบัติเหตุ</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn" style="width:100%;padding:7px;background:#78350f;color:#fde68a" onclick="addManualElephant()">🐘 เพิ่มจุดพบช้าง</button>
       </div>
 
       <!-- Placed items list -->
@@ -1404,7 +1432,8 @@ function handleMapClick(lon,lat){
     command:{emoji:'🏕',label:'จุดบัญชาการ',color:'#3b82f6'},
     team:   {emoji:'👥',label:'ทีมดับไฟ',color:'#22c55e'},
     water:  {emoji:'💧',label:'แหล่งน้ำ',color:'#0ea5e9'},
-    watch:  {emoji:'👁',label:'จุดเฝ้าระวัง',color:'#f59e0b'}
+    watch:  {emoji:'👁',label:'จุดเฝ้าระวัง',color:'#f59e0b'},
+    elephant:{emoji:'🐘',label:'จุดพบช้าง',color:'#78350f'}
   };
   const meta=typeMap[currentTool];
   if(!meta) return;
@@ -1412,7 +1441,9 @@ function handleMapClick(lon,lat){
   const id='p_'+Date.now();
   const frp=currentTool==='hotspot'?+(el('inFrp').value||25):null;
   const src=currentTool==='hotspot'?(el('inSrc').value||'รายงานภาคสนาม'):null;
-  const item={id,type:currentTool,lon,lat,frp,src,
+  const elephantCount=currentTool==='elephant'?+(el('inElephantCount').value||1):null;
+  const elephantStatus=currentTool==='elephant'?(el('inElephantStatus').value||'พบเห็นทั่วไป'):null;
+  const item={id,type:currentTool,lon,lat,frp,src,elephantCount,elephantStatus,
     name:`${meta.label} #${placedItems.filter(x=>x.type===currentTool).length+1}`,
     supervisor:'',phone:'',ntfyTopic:''};
   placedItems.push(item);
@@ -1429,7 +1460,10 @@ function handleMapClick(lon,lat){
     marker._watchCircle=watchCircle;
   }
 
-  marker.getElement().addEventListener('click',()=>{
+  marker.getElement().addEventListener('click',(ev)=>{
+    // กัน event ทะลุลงไปโดน click handler ของ layer ใต้ตัว marker (เช่น forest-stats-fill
+    // ที่คลุมทั้งจังหวัด) ไม่งั้น popup ของ layer จะมาแทน popup ของจุดที่วางเอง
+    ev.stopPropagation();
     const cur=placedItems.find(x=>x.id===id)||item;
     new maplibregl.Popup({closeButton:false}).setLngLat([lon,lat])
       .setHTML(getItemPopupHTML(cur))
@@ -1447,10 +1481,19 @@ function handleMapClick(lon,lat){
 
   renderPlacedList();
   updateFireSpread(simWindDeg);
-  // วางจุดเฝ้าระวังใหม่ → เช็คไฟที่มีอยู่แล้วในรัศมีทันที
-  if(currentTool==='watch') checkWatchAlerts();
+  // วางจุดเฝ้าระวังใหม่ → เช็คไฟ/ช้างที่มีอยู่แล้วในรัศมีทันที
+  // วางจุดพบช้างใหม่ → เช็คว่าใกล้จุดเฝ้าระวังไหนไหม แจ้งเตือนทันที
+  if(currentTool==='watch' || currentTool==='elephant') checkWatchAlerts();
   // วางจุดดับไฟใหม่ → อัปเดตจุดดับไฟใกล้สุดในบันทึกวันนี้
   if(['team','water','command'].includes(currentTool)) updateLogNearest();
+}
+
+function addManualElephant(){
+  const lat=+el('inLat').value, lon=+el('inLon').value;
+  if(!lat||!lon){ alert('กรุณากรอกพิกัด (ช่องละติจูด/ลองจิจูดด้านบน)'); return; }
+  currentTool='elephant';
+  handleMapClick(lon,lat);
+  map.flyTo({center:[lon,lat],zoom:11,duration:800});
 }
 
 // ═══════════════════════════════════════════════════════
@@ -1474,13 +1517,13 @@ function renderPlacedList(){
     list.innerHTML='<div style="font-size:11px;color:#475569;padding:4px 0">ยังไม่มีรายการ</div>';
     return;
   }
-  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
-  const editable=['watch','command'];
+  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁',elephant:'🐘'};
+  const editable=['watch','command','elephant'];
   list.innerHTML=placedItems.map(item=>`
     <div class="placed-item" id="pi-${item.id}">
       <div style="flex:1;min-width:0">
         <div class="pi-label">${icons[item.type]||'📍'} ${escHtml(item.name)}</div>
-        <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}</div>
+        <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}${item.type==='elephant'?` · ${item.elephantCount||1} ตัว · ${escHtml(item.elephantStatus||'')}`:''}</div>
         ${item.supervisor?`<div class="pi-meta" style="color:#f59e0b">👤 ${escHtml(item.supervisor)}${item.phone?' · 📞 '+escHtml(item.phone):''}</div>`:''}
         ${item.ntfyTopic?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ ntfy แจ้งเตือนพร้อม</div>`:''}
       </div>
@@ -1495,9 +1538,19 @@ function renderPlacedList(){
         <label class="pd-label">ชื่อจุด</label>
         <input class="pd-input" value="${escHtml(item.name)}" oninput="updateItemField('${item.id}','name',this.value);refreshPlacedMeta('${item.id}')">
       </div>
+      ${item.type==='elephant'?`<div class="pd-row">
+        <label class="pd-label">จำนวนช้าง (ตัว)</label>
+        <input class="pd-input" type="number" min="1" value="${item.elephantCount||1}" oninput="updateItemField('${item.id}','elephantCount',+this.value);refreshPlacedMeta('${item.id}')">
+      </div>
       <div class="pd-row">
-        <label class="pd-label">หัวหน้าจุด</label>
-        <input class="pd-input" value="${escHtml(item.supervisor||'')}" placeholder="ชื่อ-สกุล หัวหน้า" oninput="updateItemField('${item.id}','supervisor',this.value);refreshPlacedMeta('${item.id}')">
+        <label class="pd-label">สถานะ/เหตุการณ์</label>
+        <select class="pd-input" onchange="updateItemField('${item.id}','elephantStatus',this.value);refreshPlacedMeta('${item.id}')">
+          ${['พบเห็นทั่วไป','ข้ามถนน','เข้าใกล้ชุมชน','ทำลายพืชผล/ทรัพย์สิน','บาดเจ็บ/อุบัติเหตุ'].map(s=>`<option${item.elephantStatus===s?' selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>`:''}
+      <div class="pd-row">
+        <label class="pd-label">${item.type==='elephant'?'ผู้แจ้ง':'หัวหน้าจุด'}</label>
+        <input class="pd-input" value="${escHtml(item.supervisor||'')}" placeholder="${item.type==='elephant'?'ชื่อ-สกุล ผู้แจ้ง':'ชื่อ-สกุล หัวหน้า'}" oninput="updateItemField('${item.id}','supervisor',this.value);refreshPlacedMeta('${item.id}')">
       </div>
       <div class="pd-row">
         <label class="pd-label">เบอร์ติดต่อ</label>
@@ -1506,7 +1559,7 @@ function renderPlacedList(){
       ${item.type==='watch'?`<div class="pd-row">
         <label class="pd-label">ntfy topic &nbsp;<a href="https://ntfy.sh/" target="_blank" style="color:#4ade80;text-decoration:none;font-size:9px">↗ ntfy.sh</a></label>
         <input class="pd-input" value="${escHtml(item.ntfyTopic||'')}" placeholder="ตั้งชื่อ topic เช่น kanfire-${item.id.slice(-4)}" oninput="updateItemField('${item.id}','ntfyTopic',this.value);refreshPlacedMeta('${item.id}')">
-        <div class="pd-hint">ติดตั้งแอป ntfy (iOS/Android) → subscribe topic ชื่อเดียวกัน<br>เมื่อไฟเข้ารัศมี 5 km → แจ้งเตือนเข้ามือถืออัตโนมัติ</div>
+        <div class="pd-hint">ติดตั้งแอป ntfy (iOS/Android) → subscribe topic ชื่อเดียวกัน<br>เมื่อไฟหรือช้างเข้ารัศมี 5 km → แจ้งเตือนเข้ามือถืออัตโนมัติ</div>
         <button class="btn btn-gray btn-sm" style="width:100%;margin-top:4px" onclick="testNtfy('${item.id}')">🔔 ทดสอบส่งแจ้งเตือน</button>
       </div>`:''}
     </div>`:''}
@@ -1527,7 +1580,7 @@ function updateItemField(id,field,value){
 }
 function refreshPlacedMeta(id){
   const item=placedItems.find(x=>x.id===id);if(!item)return;
-  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
+  const icons={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁',elephant:'🐘'};
   const c=el('pi-'+id);if(!c)return;
   const lbl=c.querySelector('.pi-label');if(lbl)lbl.textContent=`${icons[item.type]||'📍'} ${item.name}`;
 }
@@ -2216,9 +2269,9 @@ function toggleGistdaTile(on){
 // ═══════════════════════════════════════════════════════
 const GISTDA_CROP_ENDPOINTS = {
   sugarcane: 'agriculture/sugarcane-weekly-40m',
-  rice:      'agriculture/rice-weekly-30m',
-  maize:     'agriculture/corn-weekly-30m',
-  cassava:   'agriculture/cassava-weekly-30m',
+  rice:      'agriculture/rice-weekly-40m',
+  maize:     'agriculture/maize-weekly-40m',
+  cassava:   'agriculture/cassava-weekly-40m',
 };
 const GISTDA_GRID_STEP = 0.15;   // องศา (~16 กม./จุด) — เท่ากับ fetch_agri.py
 const GISTDA_CONCURRENCY = 6;
@@ -2636,17 +2689,18 @@ function frpExpr(){
 
 // Dynamic popup HTML from current placedItems data
 function getItemPopupHTML(item){
-  const emo={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁'};
+  const emo={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁',elephant:'🐘'};
   let h=`<strong>${emo[item.type]||'📍'} ${escHtml(item.name)}</strong><br>
     <span style="font-size:10px;color:#94a3b8">${(+item.lat).toFixed(5)}°N ${(+item.lon).toFixed(5)}°E</span><br>`;
   if(item.frp) h+=`FRP: <b>${item.frp} MW</b><br>`;
   if(item.src) h+=`แหล่ง: <b>${item.src}</b><br>`;
+  if(item.type==='elephant') h+=`จำนวน: <b>${item.elephantCount||1} ตัว</b> · <b style="color:#f59e0b">${escHtml(item.elephantStatus||'')}</b><br>`;
   if(item.supervisor||item.phone){
     if(item.supervisor) h+=`👤 <b>${escHtml(item.supervisor)}</b>`;
     if(item.phone) h+=` · <a href="tel:${escHtml(item.phone)}" style="color:#60a5fa">📞 ${escHtml(item.phone)}</a>`;
     h+='<br>';
   }
-  if(item.type==='watch') h+=`<span style="color:#f59e0b;font-size:10px">⭕ รัศมีเฝ้าระวัง 5 km${item.ntfyTopic?' · ntfy พร้อม ✅':''}</span><br>`;
+  if(item.type==='watch') h+=`<span style="color:#f59e0b;font-size:10px">⭕ รัศมีเฝ้าระวัง 5 km (ไฟ+ช้าง)${item.ntfyTopic?' · ntfy พร้อม ✅':''}</span><br>`;
   if(simMode||isAdmin){
     h+=`<button onclick="togglePD('${item.id}');switchTab('plan')" style="margin-top:4px;background:#1c1200;border:1px solid #78350f;color:#fbbf24;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px;margin-right:4px">✏️ แก้ไข</button>`;
     h+=`<button onclick="removePlaced('${item.id}')" style="background:#7f1d1d;border:none;color:#fca5a5;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:10px">ลบ</button>`;
@@ -3203,6 +3257,7 @@ function checkAlerts(){
 // (วางเองใน sim mode หรือข้อมูลจริงเข้ามา) และเมื่อวางจุดเฝ้าระวังใหม่
 function checkWatchAlerts(){
   const watches=placedItems.filter(x=>x.type==='watch');
+  const elephants=placedItems.filter(x=>x.type==='elephant');
   watches.forEach(watch=>{
     hsFeatures.forEach(hs=>{
       const [hLon,hLat]=hs.geometry.coordinates;
@@ -3210,7 +3265,7 @@ function checkWatchAlerts(){
       if(dist>5) return;
       const frp=hs.properties?.frp?` FRP ${(+hs.properties.frp).toFixed(1)} MW`:'';
       // Toast ในแผงแจ้งเตือน (ซ้ำไม่เพิ่ม — กันไว้ใน showWatchAlert)
-      showWatchAlert(watch, dist.toFixed(1), frp);
+      showWatchAlert(watch, dist.toFixed(1), frp, 'fire');
       // ยังไม่ตั้ง topic → ไม่กิน notifiedSet เพื่อให้ส่งได้ทันทีที่ตั้งแล้ว
       if(!(watch.ntfyTopic||'').trim()) return;
       const key=`${watch.id}_${hs.properties?.id||hLon.toFixed(4)+'_'+hLat.toFixed(4)}`;
@@ -3223,18 +3278,37 @@ function checkWatchAlerts(){
         +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
       sendNtfyAlert(watch.ntfyTopic, msg, hLat, hLon);
     });
+    elephants.forEach(eleph=>{
+      const dist=haversineDist(watch.lat,watch.lon,eleph.lat,eleph.lon);
+      if(dist>5) return;
+      const detail=` · ${eleph.elephantCount||1} ตัว · ${eleph.elephantStatus||''}`;
+      showWatchAlert(watch, dist.toFixed(1), detail, 'elephant');
+      if(!(watch.ntfyTopic||'').trim()) return;
+      const key=`${watch.id}_eleph_${eleph.id}`;
+      if(notifiedSet.has(key)) return;
+      notifiedSet.add(key);
+      const msg=`\n🐘 แจ้งเตือนพบช้างป่า!\nจุดเฝ้าระวัง: ${watch.name}`
+        +(watch.supervisor?`\nหัวหน้า: ${watch.supervisor}`:'')
+        +`\nพบช้าง ${eleph.elephantCount||1} ตัว (${eleph.elephantStatus||'พบเห็นทั่วไป'}) ห่าง ${dist.toFixed(1)} km`
+        +`\nพิกัด: ${eleph.lat.toFixed(4)}N ${eleph.lon.toFixed(4)}E`
+        +`\nเวลา: ${new Date().toLocaleString('th-TH')}`;
+      sendNtfyAlert(watch.ntfyTopic, msg, eleph.lat, eleph.lon);
+    });
   });
 }
 
-function showWatchAlert(watch, distKm, frpStr){
+function showWatchAlert(watch, distKm, detailStr, kind='fire'){
   const list=el('alertList');
-  const existing=list.querySelector('.watch-alert-'+watch.id);
+  const cls=`watch-alert-${watch.id}-${kind}`;
+  const existing=list.querySelector('.'+cls);
   if(existing) return; // already shown
   const div=document.createElement('div');
-  div.className='alert-item watch-alert-'+watch.id;
-  div.style.borderLeftColor='#f59e0b';
-  div.innerHTML=`<div class="alert-type">👁 ${escHtml(watch.name)} — ไฟเข้ารัศมี!</div>
-    <div class="alert-detail">ระยะ <strong style="color:#fb923c">${distKm} km</strong>${frpStr}
+  div.className=`alert-item ${cls}`;
+  div.style.borderLeftColor=kind==='elephant'?'#78350f':'#f59e0b';
+  const title=kind==='elephant'?'พบช้างป่าเข้ารัศมี!':'ไฟเข้ารัศมี!';
+  const icon=kind==='elephant'?'🐘':'👁';
+  div.innerHTML=`<div class="alert-type">${icon} ${escHtml(watch.name)} — ${title}</div>
+    <div class="alert-detail">ระยะ <strong style="color:#fb923c">${distKm} km</strong>${detailStr}
     ${watch.ntfyTopic?'<br><span style="color:#4ade80">✅ ส่ง ntfy แล้ว</span>':'<br><span style="color:#64748b">⚠️ ยังไม่มี ntfy topic</span>'}</div>`;
   list.prepend(div);
   el('alertCount').textContent=+el('alertCount').textContent+1;
