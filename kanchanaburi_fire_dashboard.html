@@ -605,6 +605,7 @@
           </div>
         </div>
         <button class="btn" style="width:100%;padding:7px;background:#78350f;color:#fde68a" onclick="addManualElephant()">🐘 เพิ่มจุดพบช้าง</button>
+        <div id="elephSync" style="font-size:10px;color:#475569;margin-top:5px"></div>
       </div>
 
       <!-- Placed items list -->
@@ -1371,6 +1372,13 @@ map.on('load', () => {
   setTimeout(()=>loadAgriAuto(), 800);
   // Auto-restore พื้นที่อนุรักษ์ป่าไม้/สัตว์ป่า
   setTimeout(()=>loadForestAuto(), 1100);
+  // Auto-restore จุดพบช้าง: เครื่องนี้ก่อน (localStorage, ทันที) แล้วดึงบันทึกกลางทับ/เพิ่ม
+  loadElephantsFromStorage().forEach(item=>{
+    if(!placedItems.some(x=>x.id===item.id)) placeItem(item);
+  });
+  renderPlacedList();
+  updateElephantSyncUI();
+  if(SHEETS_URL) syncElephantsFromCentral();
 
   // Hotspot popup
   map.on('click','hs-core',e=>{
@@ -1426,14 +1434,50 @@ function updateCursor(){
 // ═══════════════════════════════════════════════════════
 //  MAP CLICK → PLACE ITEM
 // ═══════════════════════════════════════════════════════
+const PLACED_TYPE_EMOJI={hotspot:'🔥',command:'🏕',team:'👥',water:'💧',watch:'👁',elephant:'🐘'};
+
+// ── ประกอบ marker บนแผนที่จาก item object สำเร็จรูป ──────────────
+// ใช้ร่วมกันทั้งจากการคลิกวางเอง (handleMapClick) และจากข้อมูลที่ซิงก์มา/restore จาก
+// localStorage (hydrateElephant, loadElephantsFromStorage) — ไม่มี side effect เรื่อง
+// renderPlacedList()/checkWatchAlerts()/updateLogNearest() ผู้เรียกต้องจัดการเอง
+function placeItem(item){
+  placedItems.push(item);
+
+  const el2=document.createElement('div');
+  el2.style.cssText=`font-size:20px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))`;
+  el2.textContent=PLACED_TYPE_EMOJI[item.type]||'📍';
+  el2.title=item.name;
+  const marker=new maplibregl.Marker({element:el2}).setLngLat([item.lon,item.lat]).addTo(map);
+  // Watch point: draw semi-transparent surveillance ring on the map
+  if(item.type==='watch'){
+    const watchCircle=drawWatchCircle(item.lon,item.lat,item.id);
+    marker._watchCircle=watchCircle;
+  }
+
+  marker.getElement().addEventListener('click',(ev)=>{
+    // กัน event ทะลุลงไปโดน click handler ของ layer ใต้ตัว marker (เช่น forest-stats-fill
+    // ที่คลุมทั้งจังหวัด) ไม่งั้น popup ของ layer จะมาแทน popup ของจุดที่วางเอง
+    ev.stopPropagation();
+    const cur=placedItems.find(x=>x.id===item.id)||item;
+    new maplibregl.Popup({closeButton:false}).setLngLat([item.lon,item.lat])
+      .setHTML(getItemPopupHTML(cur))
+      .addTo(map);
+  });
+  placedMarkers[item.id]=marker;
+
+  // If hotspot type: also add to hotspot GeoJSON
+  if(item.type==='hotspot'){
+    const f={type:'Feature',geometry:{type:'Point',coordinates:[item.lon,item.lat]},
+      properties:{id:item.id,frp:item.frp,src:item.src,conf_viirs:'รายงาน',daynight:'D',acq_localtime:new Date().toISOString(),sim:true,manual:true}};
+    hsFeatures.push(f);
+    pushHotspotData();
+  }
+}
+
 function handleMapClick(lon,lat){
   const typeMap={
-    hotspot:{emoji:'🔥',label:'จุดความร้อน',color:'#ef4444'},
-    command:{emoji:'🏕',label:'จุดบัญชาการ',color:'#3b82f6'},
-    team:   {emoji:'👥',label:'ทีมดับไฟ',color:'#22c55e'},
-    water:  {emoji:'💧',label:'แหล่งน้ำ',color:'#0ea5e9'},
-    watch:  {emoji:'👁',label:'จุดเฝ้าระวัง',color:'#f59e0b'},
-    elephant:{emoji:'🐘',label:'จุดพบช้าง',color:'#78350f'}
+    hotspot:{label:'จุดความร้อน'}, command:{label:'จุดบัญชาการ'}, team:{label:'ทีมดับไฟ'},
+    water:{label:'แหล่งน้ำ'}, watch:{label:'จุดเฝ้าระวัง'}, elephant:{label:'จุดพบช้าง'}
   };
   const meta=typeMap[currentTool];
   if(!meta) return;
@@ -1443,41 +1487,13 @@ function handleMapClick(lon,lat){
   const src=currentTool==='hotspot'?(el('inSrc').value||'รายงานภาคสนาม'):null;
   const elephantCount=currentTool==='elephant'?+(el('inElephantCount').value||1):null;
   const elephantStatus=currentTool==='elephant'?(el('inElephantStatus').value||'พบเห็นทั่วไป'):null;
+  const now=new Date();
   const item={id,type:currentTool,lon,lat,frp,src,elephantCount,elephantStatus,
+    date: currentTool==='elephant'?localDateStr(now):null,
+    time: currentTool==='elephant'?now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):null,
     name:`${meta.label} #${placedItems.filter(x=>x.type===currentTool).length+1}`,
     supervisor:'',phone:'',ntfyTopic:''};
-  placedItems.push(item);
-
-  // Add map marker
-  const el2=document.createElement('div');
-  el2.style.cssText=`font-size:20px;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))`;
-  el2.textContent=meta.emoji;
-  el2.title=item.name;
-  const marker=new maplibregl.Marker({element:el2}).setLngLat([lon,lat]).addTo(map);
-  // Watch point: draw semi-transparent surveillance ring on the map
-  if(currentTool==='watch'){
-    const watchCircle=drawWatchCircle(lon,lat,id);
-    marker._watchCircle=watchCircle;
-  }
-
-  marker.getElement().addEventListener('click',(ev)=>{
-    // กัน event ทะลุลงไปโดน click handler ของ layer ใต้ตัว marker (เช่น forest-stats-fill
-    // ที่คลุมทั้งจังหวัด) ไม่งั้น popup ของ layer จะมาแทน popup ของจุดที่วางเอง
-    ev.stopPropagation();
-    const cur=placedItems.find(x=>x.id===id)||item;
-    new maplibregl.Popup({closeButton:false}).setLngLat([lon,lat])
-      .setHTML(getItemPopupHTML(cur))
-      .addTo(map);
-  });
-  placedMarkers[id]=marker;
-
-  // If hotspot type: also add to hotspot GeoJSON
-  if(currentTool==='hotspot'){
-    const f={type:'Feature',geometry:{type:'Point',coordinates:[lon,lat]},
-      properties:{id,frp,src,conf_viirs:'รายงาน',daynight:'D',acq_localtime:new Date().toISOString(),sim:true,manual:true}};
-    hsFeatures.push(f);
-    pushHotspotData();
-  }
+  placeItem(item);
 
   renderPlacedList();
   updateFireSpread(simWindDeg);
@@ -1486,6 +1502,8 @@ function handleMapClick(lon,lat){
   if(currentTool==='watch' || currentTool==='elephant') checkWatchAlerts();
   // วางจุดดับไฟใหม่ → อัปเดตจุดดับไฟใกล้สุดในบันทึกวันนี้
   if(['team','water','command'].includes(currentTool)) updateLogNearest();
+  // จุดพบช้างใหม่ → บันทึกเครื่องนี้ + ส่งขึ้นบันทึกกลาง
+  if(currentTool==='elephant'){ saveElephants(); queueElephantSync([id]); }
 }
 
 function addManualElephant(){
@@ -1524,6 +1542,7 @@ function renderPlacedList(){
       <div style="flex:1;min-width:0">
         <div class="pi-label">${icons[item.type]||'📍'} ${escHtml(item.name)}</div>
         <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}${item.type==='elephant'?` · ${item.elephantCount||1} ตัว · ${escHtml(item.elephantStatus||'')}`:''}</div>
+        ${item.type==='elephant'&&SHEETS_URL?`<div class="pi-meta" style="font-size:10px;color:${elephantPending.has(item.id)?'#f59e0b':'#4ade80'}">${elephantPending.has(item.id)?'☁ รอซิงก์…':'☁ ซิงก์แล้ว'}</div>`:''}
         ${item.supervisor?`<div class="pi-meta" style="color:#f59e0b">👤 ${escHtml(item.supervisor)}${item.phone?' · 📞 '+escHtml(item.phone):''}</div>`:''}
         ${item.ntfyTopic?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ ntfy แจ้งเตือนพร้อม</div>`:''}
       </div>
@@ -1577,6 +1596,10 @@ function updateItemField(id,field,value){
     clearTimeout(_ntfyRecheckTimer);
     if((value||'').trim()) _ntfyRecheckTimer=setTimeout(checkWatchAlerts,3000);
   }
+  if(x.type==='elephant'){
+    saveElephants();
+    if(['elephantCount','elephantStatus','supervisor','phone'].includes(field)) queueElephantSync([id]);
+  }
 }
 function refreshPlacedMeta(id){
   const item=placedItems.find(x=>x.id===id);if(!item)return;
@@ -1586,6 +1609,7 @@ function refreshPlacedMeta(id){
 }
 
 function removePlaced(id){
+  const removed=placedItems.find(x=>x.id===id);
   placedItems=placedItems.filter(x=>x.id!==id);
   hsFeatures=hsFeatures.filter(x=>x.properties?.id!==id);
   if(placedMarkers[id]){
@@ -1597,6 +1621,12 @@ function removePlaced(id){
       if(map.getSource(sid)) map.removeSource(sid);
     }
     m.remove(); delete placedMarkers[id];
+  }
+  if(removed && removed.type==='elephant'){
+    // ไม่มี delete API ฝั่งชีต — ลบแค่เครื่องนี้ ถ้า sync ไปแล้วจะไม่ถูกลบออกจากบันทึกกลาง
+    // (ต้องลบแถวในชีตตรงๆ ด้วยถ้าต้องการลบถาวร — ดู backend/SETUP.md)
+    elephantPending.delete(id); saveElephantPending();
+    saveElephants(); updateElephantSyncUI();
   }
   pushHotspotData();
   renderPlacedList();
@@ -1616,6 +1646,9 @@ function clearPlaced(){
     }
   });
   placedItems=[]; hsFeatures=[]; placedMarkers={};
+  elephantPending.clear(); saveElephantPending();
+  localStorage.removeItem('kanfire_elephants');
+  updateElephantSyncUI();
   pushHotspotData();
   renderPlacedList();
   updateHotspotList([]);
@@ -3951,7 +3984,120 @@ updateSyncUI();
 if(SHEETS_URL){
   syncFromCentral();                          // ดึงบันทึกกลางตอนเปิดหน้า
   setInterval(syncFromCentral, REFRESH_MS);   // และซิงก์ซ้ำทุกรอบรีเฟรช
+  setInterval(syncElephantsFromCentral, REFRESH_MS);
 }
+
+// ═══════════════════════════════════════════════════════
+//  จุดพบช้าง — บันทึกกลาง (ใช้ backend เดียวกับ fireLog, sheet แยก type=elephant)
+//  โครงสร้างมิเรอร์ fireLog: local persist + offline queue + merge-by-key จากส่วนกลาง
+//  ต่างจาก fireLog ตรงที่ข้อมูลอยู่ใน placedItems (ใช้ร่วมกับ marker บนแผนที่) ไม่ใช่ array แยก
+// ═══════════════════════════════════════════════════════
+let elephantPending=new Set();
+try{ elephantPending=new Set(JSON.parse(localStorage.getItem('kanfire_elephant_pending')||'[]')); }catch(e){}
+let lastElephantSyncAt=null, _elephantSyncBusy=false;
+
+function loadElephantsFromStorage(){
+  try{ return JSON.parse(localStorage.getItem('kanfire_elephants')||'[]'); }catch(e){ return []; }
+}
+function saveElephants(){
+  try{ localStorage.setItem('kanfire_elephants', JSON.stringify(placedItems.filter(x=>x.type==='elephant'))); }
+  catch(e){ console.warn('[ELEPH]',e.message); }
+}
+function saveElephantPending(){
+  try{ localStorage.setItem('kanfire_elephant_pending', JSON.stringify([...elephantPending])); }catch(e){}
+}
+function queueElephantSync(ids){
+  if(!SHEETS_URL) return;
+  ids.forEach(id=>elephantPending.add(id));
+  saveElephantPending();
+  flushElephantSync();
+}
+
+// item local → แถวที่ส่งขึ้นชีต (ตรงข้ามกับ hydrateElephant ด้านล่าง)
+function elephantToRow(item){
+  return {key:item.id, date:item.date, time:item.time,
+    lat:+(+item.lat).toFixed(5), lon:+(+item.lon).toFixed(5),
+    count:item.elephantCount||1, status:item.elephantStatus||'พบเห็นทั่วไป',
+    reporter:item.supervisor||'', phone:item.phone||''};
+}
+
+async function flushElephantSync(){
+  if(!SHEETS_URL||_elephantSyncBusy||!elephantPending.size){ updateElephantSyncUI(); return; }
+  _elephantSyncBusy=true;
+  try{
+    const entries=placedItems.filter(x=>x.type==='elephant'&&elephantPending.has(x.id)).map(elephantToRow);
+    const r=await fetch(SHEETS_URL,{method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},   // กัน CORS preflight เหมือนของ fireLog
+      body:JSON.stringify({type:'elephant', entries})});
+    const js=await r.json();
+    if(js.ok){
+      entries.forEach(e2=>elephantPending.delete(e2.key));
+      saveElephantPending();
+      lastElephantSyncAt=new Date();
+    }else console.warn('[ELEPH-SYNC]',js.error);
+  }catch(e){ console.warn('[ELEPH-SYNC]',e.message); }
+  _elephantSyncBusy=false;
+  updateElephantSyncUI();
+  renderPlacedList();   // รีเฟรช badge ☁ ต่อรายการ
+}
+
+// แถวจากชีต → item local แล้ววาง marker จริง (ใช้ตอนมีจุดใหม่จากเครื่องอื่นที่ยังไม่เคยเห็น)
+function hydrateElephant(en){
+  if(!en || !en.key) return;
+  if(placedItems.some(x=>x.type==='elephant' && x.id===String(en.key))) return;
+  placeItem({
+    id:String(en.key), type:'elephant', lon:+en.lon, lat:+en.lat, frp:null, src:null,
+    elephantCount:en.count||1, elephantStatus:en.status||'พบเห็นทั่วไป',
+    date:en.date||null, time:en.time||null,
+    name:`จุดพบช้าง #${placedItems.filter(x=>x.type==='elephant').length+1}`,
+    supervisor:en.reporter||'', phone:en.phone||'', ntfyTopic:''
+  });
+}
+
+async function syncElephantsFromCentral(){
+  if(!SHEETS_URL){ updateElephantSyncUI(); return; }
+  try{
+    const r=await fetch(SHEETS_URL+'?type=elephant');
+    const js=await r.json();
+    if(!js.ok) throw new Error(js.error||'bad response');
+    (js.entries||[]).forEach(en=>{
+      if(!en.key) return;
+      const local=placedItems.find(x=>x.type==='elephant'&&x.id===String(en.key));
+      if(!local){ hydrateElephant(en); }
+      // ของกลางใหม่กว่า ยกเว้นรายการที่เครื่องนี้แก้ค้างอยู่ (รอส่งขึ้น)
+      else if(!elephantPending.has(local.id)){
+        Object.assign(local,{date:en.date, time:en.time, lat:+en.lat, lon:+en.lon,
+          elephantCount:en.count, elephantStatus:en.status,
+          supervisor:en.reporter||'', phone:en.phone||''});
+      }
+    });
+    lastElephantSyncAt=new Date();
+    saveElephants();
+    renderPlacedList();
+    checkWatchAlerts();   // จุดช้างที่เพิ่ง hydrate อาจอยู่ในรัศมีจุดเฝ้าระวังพอดี
+    const centralKeys=new Set((js.entries||[]).map(e2=>String(e2.key)));
+    const localOnly=placedItems.filter(x=>x.type==='elephant'&&!centralKeys.has(x.id)).map(x=>x.id);
+    if(localOnly.length) queueElephantSync(localOnly); else flushElephantSync();
+  }catch(e){
+    console.warn('[ELEPH-SYNC]',e.message);
+    updateElephantSyncUI();
+  }
+}
+
+function updateElephantSyncUI(){
+  const s=el('elephSync'); if(!s) return;
+  if(!SHEETS_URL){
+    s.innerHTML='💾 บันทึกเฉพาะเครื่องนี้ · ตั้งค่าบันทึกกลางร่วมกันทุกเครื่องได้ — <a href="https://github.com/netiyak-dev/kan-fire-dashboard/blob/main/backend/SETUP.md" target="_blank" style="color:#60a5fa">คู่มือ</a>';
+  }else if(elephantPending.size){
+    s.textContent=`☁ รอซิงก์ ${elephantPending.size} รายการ… (จะส่งอัตโนมัติเมื่อเชื่อมต่อได้)`;
+  }else{
+    s.textContent=lastElephantSyncAt
+      ? `☁ ซิงก์กลางล่าสุด ${lastElephantSyncAt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}`
+      : '☁ บันทึกกลาง: กำลังเชื่อมต่อ…';
+  }
+}
+
+updateElephantSyncUI();
 
 </script>
 </body>
