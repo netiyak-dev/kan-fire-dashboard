@@ -77,3 +77,20 @@ Dashboard บันทึกจุดความร้อนและจุด�
 - **ไม่มีปุ่มลบข้อมูลจากชีตผ่าน dashboard** (ทั้งจุดความร้อนและจุดพบช้าง) — กด 🗑/× ในหน้าเว็บ
   ลบแค่ที่เครื่องนั้น ถ้าจุดนั้น sync ขึ้นชีตไปแล้ว จะยังอยู่ในชีตและอาจถูกดึงกลับมาแสดงใหม่ในรอบ
   ซิงก์ถัดไป (หรือเมื่อเปิดจากเครื่องอื่นที่ยังมีคิวเดิมค้างอยู่) — ต้องการลบถาวรให้ลบแถวในชีตตรงๆ
+
+## (ไม่บังคับ) Backup จุดพบช้างเข้า git
+
+ถ้าอยากมี**ประวัติย้อนหลัง**ของจุดพบช้างเก็บไว้ใน git commit history ของ repo นี้ด้วย (แยกจาก
+ระบบ sync หลักที่ยังอยู่บน Google Sheets) มี GitHub Action ทำให้อัตโนมัติทุกวัน:
+
+1. ไปที่ repo บน GitHub → **Settings → Secrets and variables → Actions → New repository secret**
+2. ตั้งชื่อ `SHEETS_URL` ค่าเป็น Web app URL เดียวกับที่ใช้ใน `keys.local.js`/`#su=`
+3. เสร็จแล้ว — workflow [`backup_elephant_log.yml`](../.github/workflows/backup_elephant_log.yml)
+   จะดึงข้อมูลมา snapshot ทับไฟล์ `kanchanaburi_elephant_log_backup.json` ที่ root ของ repo
+   วันละ 2 ครั้ง (10:00 และ 22:00) แล้ว commit อัตโนมัติเฉพาะตอนข้อมูลเปลี่ยน — หรือกดรันเองได้
+   จากแท็บ **Actions → Backup elephant sighting log → Run workflow**
+
+⚠️ **ไม่แนะนำให้ dashboard (โค้ดฝั่งเบราว์เซอร์) เขียนไฟล์เข้า GitHub เอง** เพราะต้องฝัง GitHub
+token ที่มีสิทธิ์เขียน repo ไว้ในโค้ด client — ใครก็ขโมยไปใช้แก้ไข/ลบไฟล์ใน repo ได้ (รวมถึงตัว
+dashboard.html เอง) วิธีข้างบน (GitHub Action ดึงเข้ามาเอง) ปลอดภัยกว่าเพราะ secret ไม่เคยหลุด
+ออกไปที่ฝั่ง client เลย
