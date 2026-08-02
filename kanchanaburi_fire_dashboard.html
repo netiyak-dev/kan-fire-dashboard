@@ -838,6 +838,38 @@
         <div style="font-size:9px;color:#475569;margin-top:4px">ที่มา: รายงานกรมป่าไม้ ปี 2561 หน้า 126 — สถิติระดับจังหวัด ไม่ใช่ขอบเขตย่อยเชิงพื้นที่</div>
       </div>
 
+      <!-- ─── น้ำท่วม / ภัยแล้ง รายตำบล (ปภ. DDPM) ─── -->
+      <div class="ps">
+        <div class="st">🌊 น้ำท่วม / ภัยแล้ง รายตำบล (ปภ.)</div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <input type="checkbox" id="lFlood" onchange="toggleLayer(['flood-fill','flood-line'],this)">
+            <label for="lFlood">🌊 พื้นที่เสี่ยงน้ำท่วม (รายตำบล)</label>
+          </div>
+          <div class="toggle-row">
+            <input type="checkbox" id="lDrought" onchange="toggleLayer(['drought-fill','drought-line'],this)">
+            <label for="lDrought">🌵 พื้นที่เสี่ยงภัยแล้ง (รายตำบล)</label>
+          </div>
+        </div>
+        <div class="legend" style="margin-top:8px">
+          <div class="leg"><div class="leg-dot" style="background:#fde68a;border-radius:2px"></div>ต่ำ</div>
+          <div class="leg"><div class="leg-dot" style="background:#f97316;border-radius:2px"></div>ปานกลาง</div>
+          <div class="leg"><div class="leg-dot" style="background:#ef4444;border-radius:2px"></div>สูง</div>
+          <div class="leg"><div class="leg-dot" style="background:#7f1d1d;border-radius:2px"></div>สูงมาก</div>
+          <div class="leg"><div class="leg-dot" style="background:#334155;border-radius:2px"></div>ไม่มีข้อมูล</div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="fetchHazardLayer('flood')">🔄 น้ำท่วม</button>
+          <button class="btn btn-gray btn-sm" style="flex:1" onclick="fetchHazardLayer('drought')">🔄 ภัยแล้ง</button>
+        </div>
+        <div id="floodStatus" style="font-size:10px;color:#64748b;margin-top:6px;text-align:center">กำลังโหลด...</div>
+        <div id="droughtStatus" style="font-size:10px;color:#64748b;margin-top:2px;text-align:center">กำลังโหลด...</div>
+        <div style="font-size:9px;color:#475569;margin-top:6px;line-height:1.5">
+          ⚠️ ข้อมูลเป็นดัชนีความถี่/ความเสี่ยงสะสมรายตำบลจากฐานข้อมูลย้อนหลังของกรมป้องกันและบรรเทาสาธารณภัย (ปภ.) <b>ไม่ใช่</b>ข้อมูลระดับน้ำหรือสถานะภัยแล้งปัจจุบันแบบเรียลไทม์<br>
+          คลิกตำบลบนแผนที่เพื่อดูตัวเลขดิบ
+        </div>
+      </div>
+
       <div class="ps" style="display:none"><!-- legacy sensitive button placeholder -->
         <button class="btn btn-gray btn-sm" style="width:100%" onclick="fetchSensitiveAreas(true)">🔄 โหลดพื้นที่เสี่ยง (OSM)</button>
       </div>
@@ -906,6 +938,8 @@ const SHEETS_URL = LOCAL_KEYS.SHEETS_URL || '';   // บันทึกกลา
 const KAN_LON = 99.5316, KAN_LAT = 14.0023;
 const KAN_BBOX = [97.5, 13.5, 100.5, 16.0];
 const REFRESH_MS = 15 * 60 * 1000;
+const DDPM_BASE = 'https://gis-portal.disaster.go.th/arcgis/rest/services';
+const KAN_PROVINCE_TH = 'กาญจนบุรี';
 
 let simMode = true;
 
@@ -1130,6 +1164,22 @@ map.on('load', () => {
   map.on('click','forest-stats-fill', e=>showForestTypeStatsPopup(e));
   map.on('mouseenter','forest-stats-fill', ()=>map.getCanvas().style.cursor='pointer');
   map.on('mouseleave','forest-stats-fill', ()=>updateCursor());
+
+  // น้ำท่วม/ภัยแล้ง รายตำบล (ปภ. DDPM) — ดัชนีความเสี่ยงสะสม ไม่ใช่ real-time
+  map.addSource('flood-tambon',   {type:'geojson', data:emptyFC()});
+  map.addSource('drought-tambon', {type:'geojson', data:emptyFC()});
+
+  const hazardAreaDef = (id, src) => {
+    map.addLayer({id:id+'-fill', type:'fill', source:src, layout:{visibility:'none'},
+      paint:{'fill-color':'#334155', 'fill-opacity':0.55}}); // สีจริง set ทับหลัง fetch เสร็จ (ต้องรู้ min/max ก่อน)
+    map.addLayer({id:id+'-line', type:'line', source:src, layout:{visibility:'none'},
+      paint:{'line-color':'#0f172a','line-width':1,'line-opacity':0.5}});
+    map.on('click', id+'-fill', e=>showHazardPopup(e, id));
+    map.on('mouseenter', id+'-fill', ()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave', id+'-fill', ()=>updateCursor());
+  };
+  hazardAreaDef('flood',   'flood-tambon');
+  hazardAreaDef('drought', 'drought-tambon');
 
   // Hotspot glow — radius scales with FRP
   map.addLayer({
@@ -1372,6 +1422,8 @@ map.on('load', () => {
   setTimeout(()=>loadAgriAuto(), 800);
   // Auto-restore พื้นที่อนุรักษ์ป่าไม้/สัตว์ป่า
   setTimeout(()=>loadForestAuto(), 1100);
+  // Auto-load น้ำท่วม/ภัยแล้ง รายตำบล (ปภ. DDPM)
+  setTimeout(()=>loadHazardAuto(), 1300);
   // Auto-restore จุดพบช้าง: เครื่องนี้ก่อน (localStorage, ทันที) แล้วดึงบันทึกกลางทับ/เพิ่ม
   loadElephantsFromStorage().forEach(item=>{
     if(!placedItems.some(x=>x.id===item.id)) placeItem(item);
@@ -3608,6 +3660,129 @@ function checkForestAlerts(){
   activeAlerts=[...activeAlerts.filter(a=>!FOREST_ALERT_TYPES.includes(a.area.type)), ...forestAlerts]
     .sort((a,b)=>+a.dist-+b.dist);
   renderAlertPanel();
+}
+
+// ═══════════════════════════════════════════════════════
+//  FLOOD / DROUGHT — DDPM (ปภ.) ArcGIS FeatureServer, รายตำบล
+//  ดัชนีความถี่/ความเสี่ยงสะสมจากบันทึกย้อนหลัง — ไม่ใช่ real-time
+// ═══════════════════════════════════════════════════════
+const HAZARD_CFG = {
+  flood: {
+    service:'flood_tambon', src:'flood-tambon', chk:'lFlood',
+    sumField:'Sum_FloodLevel', countField:'FloodLevel_count',
+    layerIds:['flood-fill','flood-line'], status:'floodStatus', label:'น้ำท่วม',
+    cacheKey:'kan_flood_geojson', cacheTsKey:'kan_flood_ts'
+  },
+  drought: {
+    service:'drought_tambon', src:'drought-tambon', chk:'lDrought',
+    sumField:'SUM_DroughtLevel', countField:'DroughtLevel_count',
+    layerIds:['drought-fill','drought-line'], status:'droughtStatus', label:'ภัยแล้ง',
+    cacheKey:'kan_drought_geojson', cacheTsKey:'kan_drought_ts'
+  }
+};
+
+function loadHazardAuto(){
+  fetchHazardLayer('flood');
+  fetchHazardLayer('drought');
+}
+
+async function fetchHazardLayer(kind){
+  const cfg = HAZARD_CFG[kind];
+  const status = el(cfg.status);
+  if(status) status.textContent = `⏳ กำลังโหลด${cfg.label}จาก ปภ. (DDPM)…`;
+  const url = `${DDPM_BASE}/${cfg.service}/FeatureServer/0/query?` + new URLSearchParams({
+    where: `ProvinceTH='${KAN_PROVINCE_TH}'`,
+    outFields: '*', f:'geojson', outSR:'4326'
+  });
+  try{
+    const ctrl = new AbortController();
+    const t = setTimeout(()=>ctrl.abort(), 20000);
+    const r = await fetch(url, {signal:ctrl.signal});
+    clearTimeout(t);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const gj = await r.json();
+    if(!gj.features?.length) throw new Error('ไม่มีข้อมูล (features ว่าง)');
+    processHazardGeoJSON(kind, gj);
+    try{
+      localStorage.setItem(cfg.cacheKey, JSON.stringify(gj));
+      localStorage.setItem(cfg.cacheTsKey, String(Date.now()));
+    }catch(e){/* localStorage เต็ม — ไม่ critical, ข้าม cache รอบนี้ */}
+    if(status) status.textContent = `✅ ${cfg.label}: โหลดแล้ว ${gj.features.length} ตำบล (ปภ.)`;
+  }catch(e){
+    console.warn('[HAZARD]', kind, e.message);
+    const cached = localStorage.getItem(cfg.cacheKey);
+    if(cached){
+      try{
+        processHazardGeoJSON(kind, JSON.parse(cached));
+        const ts = localStorage.getItem(cfg.cacheTsKey);
+        const date = ts ? new Date(+ts).toLocaleDateString('th-TH') : '?';
+        if(status) status.textContent = `⚠️ เชื่อมต่อ ปภ. ไม่ได้ — ใช้ข้อมูล cache (${date})`;
+        return;
+      }catch(e2){/* cache เสีย — ตกไปแสดง error ด้านล่าง */}
+    }
+    if(status) status.textContent = `❌ โหลด${cfg.label}ไม่สำเร็จ — ${e.name==='AbortError'?'หมดเวลา (>20s)':e.message}`;
+  }
+}
+
+function processHazardGeoJSON(kind, gj){
+  const cfg = HAZARD_CFG[kind];
+  let min=Infinity, max=-Infinity;
+  gj.features.forEach(f=>{
+    const p=f.properties||{};
+    const count = +p[cfg.countField]||0;
+    const sum   = +p[cfg.sumField]||0;
+    const hasData = count>0;
+    p._avgLevel = hasData ? sum/count : 0;
+    p._hasData  = hasData;
+    if(hasData){ if(p._avgLevel<min) min=p._avgLevel; if(p._avgLevel>max) max=p._avgLevel; }
+  });
+  if(min===Infinity){ min=0; max=1; }   // ไม่มีตำบลไหนมีข้อมูลเลย — กัน ramp พัง
+  if(min===max) max=min+0.01;           // MapLibre interpolate ต้องการ stop เพิ่มขึ้นเสมอ
+
+  map.getSource(cfg.src)?.setData(gj);
+  map.setPaintProperty(cfg.layerIds[0], 'fill-color', hazardColorExpr(min,max));
+  cfg.layerIds.forEach(id=>{ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility','visible'); });
+  if(el(cfg.chk)) el(cfg.chk).checked = true;
+}
+
+function hazardColorExpr(min,max){
+  const q = t => min + (max-min)*t;
+  return ['case', ['!', ['get','_hasData']], '#334155',
+    ['interpolate',['linear'],['get','_avgLevel'],
+      q(0),'#fde68a', q(0.33),'#f97316', q(0.66),'#ef4444', q(1),'#7f1d1d']];
+}
+
+function showHazardPopup(e, layerBase){
+  const kind = layerBase==='flood' ? 'flood' : 'drought';
+  const cfg = HAZARD_CFG[kind];
+  const p = e.features[0]?.properties || {};
+  const title = kind==='flood' ? '🌊 น้ำท่วม' : '🌵 ภัยแล้ง';
+  const avg = (+p._avgLevel||0).toFixed(2);
+  let body;
+  if(!p._hasData){
+    body = `<div style="font-size:10px;color:#64748b;margin-top:3px">ไม่มีข้อมูลบันทึก${cfg.label}สำหรับตำบลนี้ในฐานข้อมูล ปภ.</div>`;
+  } else if(kind==='flood'){
+    body = `<div style="font-size:10px;color:#94a3b8;margin-top:3px">
+      ผลรวมระดับความรุนแรงสะสม (Sum_FloodLevel): <b>${p.Sum_FloodLevel}</b><br>
+      จำนวนครั้งที่บันทึก (FloodLevel_count): <b>${p.FloodLevel_count}</b><br>
+      ค่าเฉลี่ยต่อครั้ง (คำนวณเพื่อแสดงสีบนแผนที่): <b>${avg}</b></div>`;
+  } else {
+    body = `<div style="font-size:10px;color:#94a3b8;margin-top:3px">
+      จำนวนครั้งแยกตามระดับ 0–4: L0=${p.DroughtLevel0??0} · L1=${p.DroughtLevel1??0} · L2=${p.DroughtLevel2??0} · L3=${p.DroughtLevel3??0} · L4=${p.DroughtLevel4??0}<br>
+      ผลรวมระดับความรุนแรงสะสม (SUM_DroughtLevel): <b>${p.SUM_DroughtLevel}</b><br>
+      จำนวนครั้งที่บันทึก (DroughtLevel_count): <b>${p.DroughtLevel_count}</b><br>
+      ค่าเฉลี่ยต่อครั้ง (คำนวณเพื่อแสดงสีบนแผนที่): <b>${avg}</b></div>`;
+  }
+  new maplibregl.Popup({closeButton:true,maxWidth:'270px'})
+    .setLngLat(e.lngLat)
+    .setHTML(`<strong>${title}: ต.${escHtml(p.TambonTH||'—')}</strong>
+      <div style="font-size:10px;color:#64748b">อ.${escHtml(p.AmphoeTH||'—')} จ.${escHtml(p.ProvinceTH||'—')}</div>
+      ${body}
+      <div style="font-size:9px;color:#f59e0b;margin-top:5px;border-top:1px solid #334155;padding-top:4px;line-height:1.4">
+        ⚠️ ดัชนีความถี่/ความเสี่ยงสะสมจากข้อมูลย้อนหลังรายตำบล <b>ไม่ใช่</b>ระดับน้ำหรือสถานะภัยแล้งปัจจุบันแบบเรียลไทม์<br>
+        แหล่งข้อมูล: กรมป้องกันและบรรเทาสาธารณภัย (ปภ.) — ผู้ให้บริการไม่เผยแพร่วิธีคำนวณอย่างเป็นทางการ
+      </div>`)
+    .addTo(map);
 }
 
 // ═══════════════════════════════════════════════════════
