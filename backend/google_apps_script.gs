@@ -1,5 +1,5 @@
 /**
- * Kanchanaburi Fire Dashboard — บันทึกกลาง (จุดความร้อน + จุดพบช้าง)
+ * Kanchanaburi Fire Dashboard — บันทึกกลาง (จุดความร้อน + จุดพบช้าง + จุดเฝ้าระวัง)
  * Google Apps Script Web App + Google Sheets
  *
  * วิธีติดตั้ง: ดู backend/SETUP.md
@@ -7,8 +7,10 @@
  * API:
  *   GET  <url>                  → {ok:true, type:'fire', entries:[...]}       (default = fire)
  *   GET  <url>?type=elephant    → {ok:true, type:'elephant', entries:[...]}
+ *   GET  <url>?type=watch       → {ok:true, type:'watch', entries:[...]}
  *   POST <url> body JSON        → {entries:[...]}                     (ไม่ใส่ type = fire)
  *   POST <url> body JSON        → {type:'elephant', entries:[...]}
+ *   POST <url> body JSON        → {type:'watch', entries:[...]}
  *                                  upsert ตาม key (มีอยู่แล้ว = อัปเดตแถวเดิม) แยกชีตตาม type
  */
 
@@ -23,6 +25,11 @@ const SHEET_CONFIGS = {
     name: 'elephant_log',
     headers: ['key','date','time','lat','lon','count','status',
               'reporter','phone','updatedAt'],
+  },
+  watch: {
+    name: 'watch_log',
+    headers: ['key','date','time','lat','lon','name','supervisor',
+              'phone','ntfyTopic','updatedAt'],
   },
 };
 

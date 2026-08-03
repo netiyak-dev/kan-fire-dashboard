@@ -301,6 +301,26 @@
   </div>
 </div>
 
+<!-- WATCH IDENTITY MODAL (จุดเฝ้าระวัง — ยืนยันตัวตนก่อนบันทึกกลาง) -->
+<div class="admin-overlay" id="watchIdOverlay" onclick="closeWatchIdentityModal(event)">
+  <div class="admin-box">
+    <h2>👁 ยืนยันตัวตนก่อนบันทึก</h2>
+    <p style="font-size:12px;color:#94a3b8">บันทึกจุดเฝ้าระวังต้องระบุชื่อ+เบอร์โทร เพื่อติดตาม
+      ความรับผิดชอบ<br>(ไม่ใช่การยืนยันตัวตนจริง — ใช้เบอร์โทรเป็นรหัสเข้าใช้อย่างง่ายของเครื่องนี้)</p>
+    <div class="pd-row" style="text-align:left">
+      <label class="pd-label">ชื่อ-สกุล</label>
+      <input class="pd-input" id="wIdName" placeholder="ชื่อ-สกุล ผู้รับผิดชอบจุด">
+    </div>
+    <div class="pd-row" style="text-align:left">
+      <label class="pd-label">เบอร์โทร</label>
+      <input class="pd-input" id="wIdPhone" type="tel" placeholder="08x-xxx-xxxx">
+    </div>
+    <div class="pin-error" id="wIdError"></div>
+    <button class="btn btn-blue btn-sm" style="width:100%;margin-bottom:6px" onclick="confirmWatchIdentity()">✅ ยืนยันและบันทึกจุด</button>
+    <button class="btn btn-gray btn-sm" onclick="closeWatchIdentityModal()">ยกเลิก</button>
+  </div>
+</div>
+
 <div class="main">
   <!-- MAP -->
   <div id="map">
@@ -606,6 +626,18 @@
         </div>
         <button class="btn" style="width:100%;padding:7px;background:#78350f;color:#fde68a" onclick="addManualElephant()">🐘 เพิ่มจุดพบช้าง</button>
         <div id="elephSync" style="font-size:10px;color:#475569;margin-top:5px"></div>
+      </div>
+
+      <!-- Watch-point identity + central sync status -->
+      <div class="plan-section">
+        <div class="plan-title">👁 จุดเฝ้าระวัง — บันทึกกลาง</div>
+        <div class="mode-indicator show">
+          💡 เลือกเครื่องมือ 👁 บนแผนที่ (แถบเครื่องมือมุมซ้ายบนของแผนที่) แล้วคลิกวางจุด<br>
+          บันทึกครั้งแรกจากเครื่องนี้จะขอชื่อ+เบอร์โทรก่อน
+        </div>
+        <div id="watchIdBadge" style="font-size:10px;color:#94a3b8;cursor:pointer;margin-bottom:5px"
+             onclick="showWatchIdentityModal()" title="คลิกเพื่อดู/เปลี่ยนตัวตนที่ลงทะเบียนไว้ในเครื่องนี้"></div>
+        <div id="watchSync" style="font-size:10px;color:#475569"></div>
       </div>
 
       <!-- Placed items list -->
@@ -947,6 +979,11 @@ let simMode = true;
 const ADMIN_PIN = '1234';   // ← เปลี่ยน PIN ตรงนี้
 let isAdmin = false;
 let _pinBuf = '';
+
+// ── จุดเฝ้าระวัง: ยืนยันตัวตน (ชื่อ+เบอร์) ก่อนบันทึกกลาง — accountability gate ────
+let watchIdentity=null;
+try{ watchIdentity=JSON.parse(localStorage.getItem('kanfire_watch_identity')||'null'); }catch(e){}
+let _watchIdPendingCallback=null;
 
 let currentTool = 'pan'; // pan | hotspot | command | team | water
 let placedItems = [];     // {type, lon, lat, frp?, name, id}
@@ -1428,9 +1465,15 @@ map.on('load', () => {
   loadElephantsFromStorage().forEach(item=>{
     if(!placedItems.some(x=>x.id===item.id)) placeItem(item);
   });
+  loadWatchPointsFromStorage().forEach(item=>{
+    if(!placedItems.some(x=>x.id===item.id)) placeItem(item);
+  });
   renderPlacedList();
   updateElephantSyncUI();
+  updateWatchSyncUI();
+  updateWatchIdentityBadge();
   if(SHEETS_URL) syncElephantsFromCentral();
+  if(SHEETS_URL) syncWatchFromCentral();
 
   // Hotspot popup
   map.on('click','hs-core',e=>{
@@ -1534,17 +1577,26 @@ function handleMapClick(lon,lat){
   const meta=typeMap[currentTool];
   if(!meta) return;
 
+  // จุดเฝ้าระวัง: ต้องยืนยันตัวตน (ชื่อ+เบอร์ = "login" อย่างง่าย เก็บในเครื่องนี้) ก่อนบันทึกจุดแรก
+  // (เฉพาะตอนตั้งค่าบันทึกกลางไว้ — ถ้าใช้แบบ local-only ไม่มีความหมาย ไม่ต้องขึ้น modal)
+  if(currentTool==='watch' && SHEETS_URL && !getWatchIdentity()){
+    const toolAtClick=currentTool;
+    showWatchIdentityModal(()=>{ currentTool=toolAtClick; handleMapClick(lon,lat); });
+    return;
+  }
+
   const id='p_'+Date.now();
   const frp=currentTool==='hotspot'?+(el('inFrp').value||25):null;
   const src=currentTool==='hotspot'?(el('inSrc').value||'รายงานภาคสนาม'):null;
   const elephantCount=currentTool==='elephant'?+(el('inElephantCount').value||1):null;
   const elephantStatus=currentTool==='elephant'?(el('inElephantStatus').value||'พบเห็นทั่วไป'):null;
   const now=new Date();
+  const wId=currentTool==='watch'?getWatchIdentity():null;
   const item={id,type:currentTool,lon,lat,frp,src,elephantCount,elephantStatus,
-    date: currentTool==='elephant'?localDateStr(now):null,
-    time: currentTool==='elephant'?now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):null,
+    date: (currentTool==='elephant'||currentTool==='watch')?localDateStr(now):null,
+    time: (currentTool==='elephant'||currentTool==='watch')?now.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):null,
     name:`${meta.label} #${placedItems.filter(x=>x.type===currentTool).length+1}`,
-    supervisor:'',phone:'',ntfyTopic:''};
+    supervisor: wId?wId.name:'', phone: wId?wId.phone:'', ntfyTopic:''};
   placeItem(item);
 
   renderPlacedList();
@@ -1556,6 +1608,8 @@ function handleMapClick(lon,lat){
   if(['team','water','command'].includes(currentTool)) updateLogNearest();
   // จุดพบช้างใหม่ → บันทึกเครื่องนี้ + ส่งขึ้นบันทึกกลาง
   if(currentTool==='elephant'){ saveElephants(); queueElephantSync([id]); }
+  // จุดเฝ้าระวังใหม่ → บันทึกเครื่องนี้ + ส่งขึ้นบันทึกกลาง
+  if(currentTool==='watch'){ saveWatchPoints(); queueWatchSync([id]); }
 }
 
 function addManualElephant(){
@@ -1595,6 +1649,7 @@ function renderPlacedList(){
         <div class="pi-label">${icons[item.type]||'📍'} ${escHtml(item.name)}</div>
         <div class="pi-meta">${item.lat.toFixed(4)}°N ${item.lon.toFixed(4)}°E${item.frp?' · FRP '+item.frp+' MW':''}${item.type==='elephant'?` · ${item.elephantCount||1} ตัว · ${escHtml(item.elephantStatus||'')}`:''}</div>
         ${item.type==='elephant'&&SHEETS_URL?`<div class="pi-meta" style="font-size:10px;color:${elephantPending.has(item.id)?'#f59e0b':'#4ade80'}">${elephantPending.has(item.id)?'☁ รอซิงก์…':'☁ ซิงก์แล้ว'}</div>`:''}
+        ${item.type==='watch'&&SHEETS_URL?`<div class="pi-meta" style="font-size:10px;color:${watchPending.has(item.id)?'#f59e0b':'#4ade80'}">${watchPending.has(item.id)?'☁ รอซิงก์…':'☁ ซิงก์แล้ว'}</div>`:''}
         ${item.supervisor?`<div class="pi-meta" style="color:#f59e0b">👤 ${escHtml(item.supervisor)}${item.phone?' · 📞 '+escHtml(item.phone):''}</div>`:''}
         ${item.ntfyTopic?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ ntfy แจ้งเตือนพร้อม</div>`:''}
       </div>
@@ -1652,6 +1707,10 @@ function updateItemField(id,field,value){
     saveElephants();
     if(['elephantCount','elephantStatus','supervisor','phone'].includes(field)) queueElephantSync([id]);
   }
+  if(x.type==='watch'){
+    saveWatchPoints();
+    if(['name','supervisor','phone','ntfyTopic'].includes(field)) queueWatchSync([id]);
+  }
 }
 function refreshPlacedMeta(id){
   const item=placedItems.find(x=>x.id===id);if(!item)return;
@@ -1680,6 +1739,10 @@ function removePlaced(id){
     elephantPending.delete(id); saveElephantPending();
     saveElephants(); updateElephantSyncUI();
   }
+  if(removed && removed.type==='watch'){
+    watchPending.delete(id); saveWatchPending();
+    saveWatchPoints(); updateWatchSyncUI();
+  }
   pushHotspotData();
   renderPlacedList();
   updateFireSpread(simWindDeg);
@@ -1701,6 +1764,9 @@ function clearPlaced(){
   elephantPending.clear(); saveElephantPending();
   localStorage.removeItem('kanfire_elephants');
   updateElephantSyncUI();
+  watchPending.clear(); saveWatchPending();
+  localStorage.removeItem('kanfire_watch');
+  updateWatchSyncUI();
   pushHotspotData();
   renderPlacedList();
   updateHotspotList([]);
@@ -4160,6 +4226,7 @@ if(SHEETS_URL){
   syncFromCentral();                          // ดึงบันทึกกลางตอนเปิดหน้า
   setInterval(syncFromCentral, REFRESH_MS);   // และซิงก์ซ้ำทุกรอบรีเฟรช
   setInterval(syncElephantsFromCentral, REFRESH_MS);
+  setInterval(syncWatchFromCentral, REFRESH_MS);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -4273,6 +4340,146 @@ function updateElephantSyncUI(){
 }
 
 updateElephantSyncUI();
+
+// ═══════════════════════════════════════════════════════
+//  จุดเฝ้าระวัง — บันทึกกลาง (backend เดียวกับ fireLog/elephant, sheet แยก type=watch)
+//  โครงสร้างมิเรอร์ elephant sync 100% ต่างแค่ field set + มี identity gate ก่อนบันทึก
+// ═══════════════════════════════════════════════════════
+function getWatchIdentity(){ return watchIdentity; }
+function saveWatchIdentityToStorage(name,phone){
+  watchIdentity={name,phone};
+  try{ localStorage.setItem('kanfire_watch_identity', JSON.stringify(watchIdentity)); }catch(e){}
+  updateWatchIdentityBadge();
+}
+function showWatchIdentityModal(onConfirm){
+  el('wIdName').value = watchIdentity?.name||'';
+  el('wIdPhone').value = watchIdentity?.phone||'';
+  el('wIdError').textContent='';
+  _watchIdPendingCallback = onConfirm||null;
+  el('watchIdOverlay').classList.add('open');
+}
+function closeWatchIdentityModal(e){
+  if(e && e.target !== el('watchIdOverlay')) return;
+  el('watchIdOverlay').classList.remove('open');
+  _watchIdPendingCallback=null;   // ยกเลิก = ไม่ทำอะไรต่อ (จุดที่ค้างรอจะไม่ถูกวาง)
+}
+function confirmWatchIdentity(){
+  const name=(el('wIdName').value||'').trim();
+  const phone=(el('wIdPhone').value||'').trim();
+  if(!name){ el('wIdError').textContent='กรุณากรอกชื่อ-สกุล'; return; }
+  if(!/^0\d{8,9}$/.test(phone.replace(/[\s-]/g,''))){
+    el('wIdError').textContent='กรุณากรอกเบอร์โทรให้ถูกต้อง เช่น 0812345678'; return;
+  }
+  saveWatchIdentityToStorage(name, phone.replace(/[\s-]/g,''));
+  el('watchIdOverlay').classList.remove('open');
+  const cb=_watchIdPendingCallback; _watchIdPendingCallback=null;
+  if(cb) cb();
+}
+function updateWatchIdentityBadge(){
+  const b=el('watchIdBadge'); if(!b) return;
+  b.textContent = watchIdentity
+    ? `👤 ${watchIdentity.name} · 📞 ${watchIdentity.phone} · เปลี่ยน`
+    : '👤 ยังไม่ได้ลงทะเบียนตัวตน (ต้องกรอกก่อนบันทึกจุดเฝ้าระวัง)';
+}
+
+let watchPending=new Set();
+try{ watchPending=new Set(JSON.parse(localStorage.getItem('kanfire_watch_pending')||'[]')); }catch(e){}
+let lastWatchSyncAt=null, _watchSyncBusy=false;
+
+function loadWatchPointsFromStorage(){
+  try{ return JSON.parse(localStorage.getItem('kanfire_watch')||'[]'); }catch(e){ return []; }
+}
+function saveWatchPoints(){
+  try{ localStorage.setItem('kanfire_watch', JSON.stringify(placedItems.filter(x=>x.type==='watch'))); }
+  catch(e){ console.warn('[WATCH]',e.message); }
+}
+function saveWatchPending(){
+  try{ localStorage.setItem('kanfire_watch_pending', JSON.stringify([...watchPending])); }catch(e){}
+}
+function queueWatchSync(ids){
+  if(!SHEETS_URL) return;
+  ids.forEach(id=>watchPending.add(id));
+  saveWatchPending();
+  flushWatchSync();
+}
+function watchToRow(item){
+  return {key:item.id, date:item.date, time:item.time,
+    lat:+(+item.lat).toFixed(5), lon:+(+item.lon).toFixed(5),
+    name:item.name||'', supervisor:item.supervisor||'', phone:item.phone||'',
+    ntfyTopic:item.ntfyTopic||''};
+}
+async function flushWatchSync(){
+  if(!SHEETS_URL||_watchSyncBusy||!watchPending.size){ updateWatchSyncUI(); return; }
+  _watchSyncBusy=true;
+  try{
+    const entries=placedItems.filter(x=>x.type==='watch'&&watchPending.has(x.id)).map(watchToRow);
+    const r=await fetch(SHEETS_URL,{method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({type:'watch', entries})});
+    const js=await r.json();
+    if(js.ok){
+      entries.forEach(e2=>watchPending.delete(e2.key));
+      saveWatchPending();
+      lastWatchSyncAt=new Date();
+    }else console.warn('[WATCH-SYNC]',js.error);
+  }catch(e){ console.warn('[WATCH-SYNC]',e.message); }
+  _watchSyncBusy=false;
+  updateWatchSyncUI();
+  renderPlacedList();
+}
+function hydrateWatch(en){
+  if(!en || !en.key) return;
+  if(placedItems.some(x=>x.type==='watch' && x.id===String(en.key))) return;
+  placeItem({
+    id:String(en.key), type:'watch', lon:+en.lon, lat:+en.lat, frp:null, src:null,
+    elephantCount:null, elephantStatus:null,
+    date:en.date||null, time:en.time||null,
+    name:en.name || `จุดเฝ้าระวัง #${placedItems.filter(x=>x.type==='watch').length+1}`,
+    supervisor:en.supervisor||'', phone:en.phone||'', ntfyTopic:en.ntfyTopic||''
+  });
+}
+async function syncWatchFromCentral(){
+  if(!SHEETS_URL){ updateWatchSyncUI(); return; }
+  try{
+    const r=await fetch(SHEETS_URL+'?type=watch');
+    const js=await r.json();
+    if(!js.ok) throw new Error(js.error||'bad response');
+    (js.entries||[]).forEach(en=>{
+      if(!en.key) return;
+      const local=placedItems.find(x=>x.type==='watch'&&x.id===String(en.key));
+      if(!local){ hydrateWatch(en); }
+      else if(!watchPending.has(local.id)){
+        Object.assign(local,{date:en.date, time:en.time, lat:+en.lat, lon:+en.lon,
+          name:en.name||local.name, supervisor:en.supervisor||'', phone:en.phone||'',
+          ntfyTopic:en.ntfyTopic||''});
+      }
+    });
+    lastWatchSyncAt=new Date();
+    saveWatchPoints();
+    renderPlacedList();
+    checkWatchAlerts();
+    const centralKeys=new Set((js.entries||[]).map(e2=>String(e2.key)));
+    const localOnly=placedItems.filter(x=>x.type==='watch'&&!centralKeys.has(x.id)).map(x=>x.id);
+    if(localOnly.length) queueWatchSync(localOnly); else flushWatchSync();
+  }catch(e){
+    console.warn('[WATCH-SYNC]',e.message);
+    updateWatchSyncUI();
+  }
+}
+function updateWatchSyncUI(){
+  const s=el('watchSync'); if(!s) return;
+  if(!SHEETS_URL){
+    s.innerHTML='💾 บันทึกเฉพาะเครื่องนี้ · ตั้งค่าบันทึกกลางร่วมกันทุกเครื่องได้ — <a href="https://github.com/netiyak-dev/kan-fire-dashboard/blob/main/backend/SETUP.md" target="_blank" style="color:#60a5fa">คู่มือ</a>';
+  }else if(watchPending.size){
+    s.textContent=`☁ รอซิงก์ ${watchPending.size} รายการ… (จะส่งอัตโนมัติเมื่อเชื่อมต่อได้)`;
+  }else{
+    s.textContent=lastWatchSyncAt
+      ? `☁ ซิงก์กลางล่าสุด ${lastWatchSyncAt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}`
+      : '☁ บันทึกกลาง: กำลังเชื่อมต่อ…';
+  }
+}
+updateWatchSyncUI();
+updateWatchIdentityBadge();
 
 </script>
 </body>
