@@ -571,23 +571,28 @@
         </div>
       </div>
 
-      <!-- Hotspot input form -->
+      <!-- เพิ่มจุดด้วยพิกัด (ทุกประเภท) -->
       <div class="plan-section">
-        <div class="plan-title">🔥 เพิ่มจุดความร้อน</div>
-        <div class="mode-indicator show" id="modeHint">
-          💡 เลือกเครื่องมือ 🔥 แล้วคลิกบนแผนที่ — หรือกรอกพิกัดด้านล่าง
+        <div class="plan-title">📍 เพิ่มจุดด้วยพิกัด</div>
+        <div class="mode-indicator show">
+          💡 เลือกเครื่องมือบนแผนที่แล้วคลิก — หรือกรอกพิกัดด้านล่างแล้วเลือกประเภทจุด
         </div>
-        <div class="form-grid">
-          <div>
-            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">ละติจูด (°N)</label>
-            <input class="form-input" id="inLat" type="number" step="0.0001" placeholder="14.0023" style="font-size:11px">
-          </div>
-          <div>
-            <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">ลองจิจูด (°E)</label>
-            <input class="form-input" id="inLon" type="number" step="0.0001" placeholder="99.5316" style="font-size:11px">
-          </div>
+        <div style="margin-bottom:8px">
+          <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">พิกัด (ละติจูด, ลองจิจูด)</label>
+          <input class="form-input" id="inCoord" placeholder="14.197872, 99.253699" style="font-size:11px;width:100%">
         </div>
-        <div class="form-grid">
+        <div style="margin-bottom:8px">
+          <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">ประเภทจุด</label>
+          <select class="form-input" id="inPointType" style="font-size:11px" onchange="updateManualFormFields()">
+            <option value="hotspot">🔥 จุดความร้อน</option>
+            <option value="command">🏕 จุดบัญชาการ</option>
+            <option value="team">👥 ทีมดับไฟ</option>
+            <option value="water">💧 แหล่งน้ำ</option>
+            <option value="watch">👁 จุดเฝ้าระวัง</option>
+            <option value="elephant">🐘 จุดพบช้าง</option>
+          </select>
+        </div>
+        <div class="form-grid" id="manualHotspotFields">
           <div>
             <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">FRP (MW)</label>
             <input class="form-input" id="inFrp" type="number" min="1" max="500" value="25" style="font-size:11px">
@@ -599,16 +604,7 @@
             </select>
           </div>
         </div>
-        <button class="btn btn-red" style="width:100%;padding:7px" onclick="addManualHotspot()">🔥 เพิ่มจุดความร้อน</button>
-      </div>
-
-      <!-- Elephant sighting input form -->
-      <div class="plan-section">
-        <div class="plan-title">🐘 เพิ่มจุดพบช้าง</div>
-        <div class="mode-indicator show">
-          💡 เลือกเครื่องมือ 🐘 แล้วคลิกบนแผนที่ — หรือกรอกพิกัดในช่องละติจูด/ลองจิจูดด้านบนแล้วกดปุ่มด้านล่าง
-        </div>
-        <div class="form-grid">
+        <div class="form-grid" id="manualElephantFields" style="display:none">
           <div>
             <label style="font-size:10px;color:#94a3b8;display:block;margin-bottom:3px">จำนวนช้าง (ตัว)</label>
             <input class="form-input" id="inElephantCount" type="number" min="1" value="1" style="font-size:11px">
@@ -624,7 +620,7 @@
             </select>
           </div>
         </div>
-        <button class="btn" style="width:100%;padding:7px;background:#78350f;color:#fde68a" onclick="addManualElephant()">🐘 เพิ่มจุดพบช้าง</button>
+        <button class="btn btn-blue" style="width:100%;padding:7px" onclick="addManualPoint()">➕ เพิ่มจุด</button>
         <div id="elephSync" style="font-size:10px;color:#475569;margin-top:5px"></div>
       </div>
 
@@ -1472,6 +1468,7 @@ map.on('load', () => {
   updateElephantSyncUI();
   updateWatchSyncUI();
   updateWatchIdentityBadge();
+  updateManualFormFields();
   if(SHEETS_URL) syncElephantsFromCentral();
   if(SHEETS_URL) syncWatchFromCentral();
 
@@ -1612,21 +1609,23 @@ function handleMapClick(lon,lat){
   if(currentTool==='watch'){ saveWatchPoints(); queueWatchSync([id]); }
 }
 
-function addManualElephant(){
-  const lat=+el('inLat').value, lon=+el('inLon').value;
-  if(!lat||!lon){ alert('กรุณากรอกพิกัด (ช่องละติจูด/ลองจิจูดด้านบน)'); return; }
-  currentTool='elephant';
-  handleMapClick(lon,lat);
-  map.flyTo({center:[lon,lat],zoom:11,duration:800});
+// ═══════════════════════════════════════════════════════
+//  เพิ่มจุดด้วยพิกัด (ทุกประเภท) — จากฟอร์ม "📍 เพิ่มจุดด้วยพิกัด"
+// ═══════════════════════════════════════════════════════
+function updateManualFormFields(){
+  const t=el('inPointType').value;
+  el('manualHotspotFields').style.display  = t==='hotspot'  ? '' : 'none';
+  el('manualElephantFields').style.display = t==='elephant' ? '' : 'none';
 }
 
-// ═══════════════════════════════════════════════════════
-//  MANUAL HOTSPOT FROM FORM
-// ═══════════════════════════════════════════════════════
-function addManualHotspot(){
-  const lat=+el('inLat').value, lon=+el('inLon').value;
-  if(!lat||!lon){ alert('กรุณากรอกพิกัด'); return; }
-  currentTool='hotspot';
+function addManualPoint(){
+  const raw=(el('inCoord').value||'').trim();
+  const parts=raw.split(',').map(s=>+s.trim());
+  const [lat,lon]=parts;
+  if(parts.length!==2 || !isFinite(lat) || !isFinite(lon) || !lat || !lon){
+    alert('กรุณากรอกพิกัดให้ถูกต้อง เช่น 14.197872, 99.253699'); return;
+  }
+  currentTool=el('inPointType').value;
   handleMapClick(lon,lat);
   map.flyTo({center:[lon,lat],zoom:11,duration:800});
 }
