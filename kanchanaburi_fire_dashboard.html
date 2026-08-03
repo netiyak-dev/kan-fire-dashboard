@@ -1653,8 +1653,8 @@ function renderPlacedList(){
         ${item.ntfyTopic?`<div class="pi-meta" style="color:#4ade80;font-size:10px">✅ ntfy แจ้งเตือนพร้อม</div>`:''}
       </div>
       <div style="display:flex;gap:2px;flex-shrink:0">
-        ${(simMode||isAdmin) && editable.includes(item.type)?`<button class="del" onclick="togglePD('${item.id}')" title="แก้ไข" style="font-size:12px">✏️</button>`:''}
-        ${(simMode||isAdmin)?`<button class="del" onclick="removePlaced('${item.id}')">×</button>`:''}
+        ${editable.includes(item.type)?`<button class="del" onclick="togglePD('${item.id}')" title="แก้ไข" style="font-size:12px">✏️</button>`:''}
+        <button class="del" onclick="removePlaced('${item.id}')" title="ลบจุดนี้">×</button>
       </div>
     </div>
     ${editable.includes(item.type)?`
